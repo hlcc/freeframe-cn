@@ -16,6 +16,7 @@ import {
   type ViewLayout, type CardSize, type AspectRatio,
   type ThumbnailScale, type TitleLines,
 } from '@/stores/view-store'
+import { useT } from '@/i18n'
 
 // ─── Rows ───────────────────────────────────────────────────────────────────
 // The controls live in components/ui/setting-controls, shared with a share
@@ -26,13 +27,14 @@ export function ToggleRow(props: Omit<React.ComponentProps<typeof BaseToggleRow>
 }
 
 export function LayoutRow({ value, onChange }: { value: ViewLayout; onChange: (v: ViewLayout) => void }) {
+  const t = useT()
   return (
     <SegmentRow<ViewLayout>
-      label="Layout"
+      label={t("Layout")}
       tone="overlay"
       options={[
-        { value: 'grid', icon: <LayoutGrid className="h-3.5 w-3.5" />, ariaLabel: 'Grid' },
-        { value: 'list', icon: <List className="h-3.5 w-3.5" />, ariaLabel: 'List' },
+        { value: 'grid', icon: <LayoutGrid className="h-3.5 w-3.5" />, ariaLabel: t('Grid') },
+        { value: 'list', icon: <List className="h-3.5 w-3.5" />, ariaLabel: t('List') },
       ]}
       value={value}
       onChange={onChange}
@@ -41,9 +43,10 @@ export function LayoutRow({ value, onChange }: { value: ViewLayout; onChange: (v
 }
 
 export function CardSizeRow({ value, onChange }: { value: CardSize; onChange: (v: CardSize) => void }) {
+  const t = useT()
   return (
     <SegmentRow<CardSize>
-      label="Card Size"
+      label={t("Card Size")}
       tone="overlay"
       options={[
         { value: 'S', label: 'S' },
@@ -59,12 +62,13 @@ export function CardSizeRow({ value, onChange }: { value: CardSize; onChange: (v
 // ─── Popover frame ──────────────────────────────────────────────────────────
 
 export function AppearancePopoverFrame({ children }: { children: React.ReactNode }) {
+  const t = useT()
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
         <button className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary hover:bg-white/5 transition-colors">
           <SlidersHorizontal className="h-4 w-4" />
-          Appearance
+          {t("Appearance")}
         </button>
       </Popover.Trigger>
 
@@ -88,6 +92,7 @@ export function AppearancePopoverFrame({ children }: { children: React.ReactNode
 // ─── Main popover ───────────────────────────────────────────────────────────
 
 export function AppearancePopover() {
+  const t = useT()
   const {
     layout, setLayout,
     cardSize, setCardSize,
@@ -110,12 +115,12 @@ export function AppearancePopover() {
       {/* Aspect Ratio — only in grid mode */}
       {layout === 'grid' && (
         <SegmentRow<AspectRatio>
-          label="Aspect Ratio"
+          label={t("Aspect Ratio")}
           tone="overlay"
           options={[
-            { value: 'landscape', icon: <RectangleHorizontal className="h-3.5 w-3.5" />, ariaLabel: 'Landscape' },
-            { value: 'square', icon: <Square className="h-3.5 w-3.5" />, ariaLabel: 'Square' },
-            { value: 'portrait', icon: <RectangleVertical className="h-3.5 w-3.5" />, ariaLabel: 'Portrait' },
+            { value: 'landscape', icon: <RectangleHorizontal className="h-3.5 w-3.5" />, ariaLabel: t('Landscape') },
+            { value: 'square', icon: <Square className="h-3.5 w-3.5" />, ariaLabel: t('Square') },
+            { value: 'portrait', icon: <RectangleVertical className="h-3.5 w-3.5" />, ariaLabel: t('Portrait') },
           ]}
           value={aspectRatio}
           onChange={setAspectRatio}
@@ -125,11 +130,11 @@ export function AppearancePopover() {
       {/* Thumbnail Scale — only in grid mode */}
       {layout === 'grid' && (
         <SegmentRow<ThumbnailScale>
-          label="Thumbnail Scale"
+          label={t("Thumbnail Scale")}
           tone="overlay"
           options={[
-            { value: 'fit', label: 'Fit' },
-            { value: 'fill', label: 'Fill' },
+            { value: 'fit', label: t('Fit') },
+            { value: 'fill', label: t('Fill') },
           ]}
           value={thumbnailScale}
           onChange={setThumbnailScale}
@@ -137,32 +142,32 @@ export function AppearancePopover() {
       )}
 
       {/* Show Card Info */}
-      <ToggleRow label="Show Card Info" checked={showCardInfo} onCheckedChange={setShowCardInfo} />
+      <ToggleRow label={t("Show Card Info")} checked={showCardInfo} onCheckedChange={setShowCardInfo} />
 
       {/* Titles */}
       {showCardInfo && (
         <SelectRow<TitleLines>
-          label="Titles"
+          label={t("Titles")}
           tone="overlay"
           value={titleLines}
           options={[
-            { value: '1', label: '1 Line' },
-            { value: '2', label: '2 Lines' },
-            { value: '3', label: '3 Lines' },
+            { value: '1', label: t('1 Line') },
+            { value: '2', label: t('2 Lines') },
+            { value: '3', label: t('3 Lines') },
           ]}
           onChange={setTitleLines}
         />
       )}
 
       {/* Flatten Folders */}
-      <ToggleRow label="Flatten Folders" checked={flattenFolders} onCheckedChange={setFlattenFolders} />
+      <ToggleRow label={t("Flatten Folders")} checked={flattenFolders} onCheckedChange={setFlattenFolders} />
 
       {/* Fields section */}
       <div className="pt-1 border-t border-white/10">
-        <p className="text-[10px] font-semibold text-text-tertiary uppercase tracking-wider mb-2.5">Fields</p>
+        <p className="text-[10px] font-semibold text-text-tertiary uppercase tracking-wider mb-2.5">{t("Fields")}</p>
         <div className="space-y-3">
-          <ToggleRow label="File Size" checked={showFileSize} onCheckedChange={setShowFileSize} />
-          <ToggleRow label="Uploaded By" checked={showUploader} onCheckedChange={setShowUploader} />
+          <ToggleRow label={t("File Size")} checked={showFileSize} onCheckedChange={setShowFileSize} />
+          <ToggleRow label={t("Uploaded By")} checked={showUploader} onCheckedChange={setShowUploader} />
         </div>
       </div>
     </AppearancePopoverFrame>

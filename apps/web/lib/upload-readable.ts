@@ -1,3 +1,5 @@
+import { tNow } from '@/i18n'
+
 /**
  * Whether a picked file can still be read.
  *
@@ -27,8 +29,8 @@ export const FILE_READ_FAILED_MESSAGE = 'This file could not be read.'
  * again can.
  */
 export class FileUnreadableError extends Error {
-  constructor(message: string = FILE_UNREADABLE_MESSAGE) {
-    super(message)
+  constructor(message?: string) {
+    super(message ?? tNow(FILE_UNREADABLE_MESSAGE))
     this.name = 'FileUnreadableError'
   }
 }
@@ -73,7 +75,7 @@ const READ_PROBE_TIMEOUT_MS = 90_000
 export async function assertReadable(file: Blob): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timedOut = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(FILE_READ_FAILED_MESSAGE)), READ_PROBE_TIMEOUT_MS)
+    timer = setTimeout(() => reject(new Error(tNow(FILE_READ_FAILED_MESSAGE))), READ_PROBE_TIMEOUT_MS)
   })
   try {
     await Promise.race([file.slice(0, 1).arrayBuffer(), timedOut])

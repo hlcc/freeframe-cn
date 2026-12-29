@@ -2,6 +2,7 @@ import { isExpiringSoon } from '@/hooks/use-sse'
 import { bootstrapSession, cookieSessionNotice, getAccessToken, hasSignedInHint, refreshAccessTokenQuietly } from '@/lib/auth'
 import { usesRefreshCookie, webClientHeaders } from '@/lib/auth-transport'
 import { subjectOf } from '@/lib/jwt-subject'
+import { tNow } from '@/i18n'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
@@ -177,12 +178,14 @@ async function resolveCaller(restoreMissing: boolean): Promise<Caller> {
 
 /** A refused sign-in, naming the refused tokens for `continueAsGuest`. */
 function refused(tokens: string[], notice?: string | null): Error {
-  return Object.assign(new Error(SIGN_IN_EXPIRED), { status: 401, detail: SIGN_IN_EXPIRED, refusedTokens: tokens, refusedNotice: notice })
+  const message = tNow(SIGN_IN_EXPIRED)
+  return Object.assign(new Error(message), { status: 401, detail: message, refusedTokens: tokens, refusedNotice: notice })
 }
 
 /** No answer worth acting on: try again, nothing to sign in again for. */
 export function unreachable(): Error {
-  return Object.assign(new Error(SERVER_UNREACHABLE), { detail: SERVER_UNREACHABLE })
+  const message = tNow(SERVER_UNREACHABLE)
+  return Object.assign(new Error(message), { detail: message })
 }
 
 /**
@@ -275,7 +278,8 @@ export async function shareRequest<T>(
     }
     // `detail` only when the server gave one, so a caller can tell its words
     // from ours, as with `ApiError`.
-    throw Object.assign(new Error(detail ?? FALLBACK_DETAIL), detail ? { status: res.status, detail } : { status: res.status })
+    const fallback = tNow(FALLBACK_DETAIL)
+    throw Object.assign(new Error(detail ?? fallback), detail ? { status: res.status, detail } : { status: res.status })
   }
 
   if (res.status === 204) return undefined as T

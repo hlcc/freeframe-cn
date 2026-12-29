@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { useViewStore } from '@/stores/view-store'
 import { useBreadcrumbStore } from '@/stores/breadcrumb-store'
+import { useT, type TranslateFn } from '@/i18n'
 
 interface HeaderProps {
   onSearchOpen: () => void
@@ -31,7 +32,11 @@ function isUuid(s: string): boolean {
  */
 const SKIP_SEGMENTS = new Set(['assets', 'collections'])
 
-function buildBreadcrumbs(pathname: string, dynamicLabels: Record<string, string>): { label: string; href: string }[] {
+function buildBreadcrumbs(
+  pathname: string,
+  dynamicLabels: Record<string, string>,
+  t: TranslateFn,
+): { label: string; href: string }[] {
   const segments = pathname.split('/').filter(Boolean)
   const crumbs: { label: string; href: string }[] = []
 
@@ -42,10 +47,10 @@ function buildBreadcrumbs(pathname: string, dynamicLabels: Record<string, string
     if (SKIP_SEGMENTS.has(segment)) continue
     // Skip UUID segments that don't have a label registered
     if (isUuid(segment) && !dynamicLabels[segment]) continue
+    const known = LABEL_MAP[segment]
     const label =
       dynamicLabels[segment] ??
-      LABEL_MAP[segment] ??
-      segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, ' ')
+      (known ? t(known) : segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, ' '))
     crumbs.push({ label, href: path })
   }
 
@@ -53,10 +58,11 @@ function buildBreadcrumbs(pathname: string, dynamicLabels: Record<string, string
 }
 
 export function Header({ onSearchOpen }: HeaderProps) {
+  const t = useT()
   const pathname = usePathname()
   const { rightPanelOpen, toggleRightPanel } = useViewStore()
   const { labels, extraCrumbs } = useBreadcrumbStore()
-  const urlCrumbs = buildBreadcrumbs(pathname, labels)
+  const urlCrumbs = buildBreadcrumbs(pathname, labels, t)
   const breadcrumbs = [...urlCrumbs, ...extraCrumbs.map((c) => ({ label: c.label, href: c.href ?? '' }))]
 
   return (
@@ -95,7 +101,7 @@ export function Header({ onSearchOpen }: HeaderProps) {
           className="flex items-center gap-1.5 rounded-md border border-border bg-bg-secondary/60 px-2.5 py-1 text-xs text-text-tertiary hover:border-border-focus hover:text-text-secondary transition-colors"
         >
           <Search className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Search</span>
+          <span className="hidden sm:inline">{t("Search")}</span>
           <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded border border-border bg-bg-tertiary/50 px-1 py-0.5 font-mono text-[10px] text-text-tertiary">
             <span>⌘</span>K
           </kbd>
@@ -111,7 +117,7 @@ export function Header({ onSearchOpen }: HeaderProps) {
                 ? 'text-text-primary bg-accent-muted'
                 : 'text-text-tertiary hover:bg-bg-hover hover:text-text-primary',
             )}
-            title={rightPanelOpen ? 'Hide panel' : 'Show panel'}
+            title={rightPanelOpen ? t('Hide panel') : t('Show panel')}
           >
             {rightPanelOpen ? (
               <PanelRightClose className="h-4 w-4" />

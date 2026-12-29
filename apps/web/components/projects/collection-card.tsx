@@ -4,6 +4,7 @@ import * as React from 'react'
 import { Filter, Layers } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Collection } from '@/types'
+import { useT, type TranslateFn } from '@/i18n'
 
 interface CollectionCardProps {
   collection: Collection
@@ -12,12 +13,15 @@ interface CollectionCardProps {
   className?: string
 }
 
-function summarizeFilterRules(rules: Record<string, unknown> | null): string {
-  if (!rules) return 'No filters'
+function summarizeFilterRules(
+  rules: Record<string, unknown> | null,
+  t: TranslateFn,
+): string {
+  if (!rules) return t('No filters')
   const keys = Object.keys(rules)
-  if (keys.length === 0) return 'No filters'
-  if (keys.length === 1) return `1 filter rule`
-  return `${keys.length} filter rules`
+  if (keys.length === 0) return t('No filters')
+  if (keys.length === 1) return t('1 filter rule')
+  return t('{{count}} filter rules', { count: keys.length })
 }
 
 export function CollectionCard({
@@ -26,6 +30,7 @@ export function CollectionCard({
   onClick,
   className,
 }: CollectionCardProps) {
+  const t = useT()
   return (
     <button
       onClick={onClick}
@@ -56,11 +61,13 @@ export function CollectionCard({
       <div className="flex items-center gap-4 text-xs text-text-tertiary">
         <span className="flex items-center gap-1">
           <Filter className="h-3 w-3" />
-          {summarizeFilterRules(collection.filter_rules)}
+          {summarizeFilterRules(collection.filter_rules, t)}
         </span>
         <span className="flex items-center gap-1">
           <Layers className="h-3 w-3" />
-          {assetCount} asset{assetCount !== 1 ? 's' : ''}
+          {assetCount === 1
+            ? t('1 asset')
+            : t('{{count}} assets', { count: assetCount })}
         </span>
       </div>
     </button>

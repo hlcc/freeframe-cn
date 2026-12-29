@@ -1,4 +1,4 @@
-import { Bell, HardDrive, Palette, Settings, User, Users } from 'lucide-react'
+import { Bell, HardDrive, Languages, Palette, Settings, User, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export type SettingsSection = 'account' | 'instance' | 'projects'
@@ -12,6 +12,8 @@ export interface SettingsNavItem {
 export const ACCOUNT_ITEMS: readonly SettingsNavItem[] = [
   { href: '/settings/profile', label: 'Profile', icon: User },
   { href: '/settings/appearance', label: 'Appearance', icon: Palette },
+  // Fork customization: interface language picker (apps/web/i18n).
+  { href: '/settings/language', label: 'Language', icon: Languages },
   { href: '/settings/notifications', label: 'Notifications', icon: Bell },
 ]
 

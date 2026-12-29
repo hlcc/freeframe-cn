@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { ImageFrameConstraint } from '@/components/review/image-frame-constraint'
+import { useT } from '@/i18n'
 
 interface WipeViewerProps {
   urlA: string
@@ -113,6 +114,7 @@ interface WipeDividerProps {
  * keyboard slider too (arrows, Shift+arrows, PageUp/PageDown, Home/End).
  */
 export function WipeDivider({ split, onSplit, stageRef, badgeA, badgeB }: WipeDividerProps) {
+  const t = useT()
   const dividerCleanup = React.useRef<(() => void) | null>(null)
   React.useEffect(() => () => dividerCleanup.current?.(), [])
 
@@ -158,7 +160,7 @@ export function WipeDivider({ split, onSplit, stageRef, badgeA, badgeB }: WipeDi
       data-split={String(Math.round(split))}
       role="slider"
       tabIndex={0}
-      aria-label={`Wipe divider between ${badgeA} and ${badgeB}`}
+      aria-label={t('Wipe divider between {{a}} and {{b}}', { a: badgeA, b: badgeB })}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(split)}

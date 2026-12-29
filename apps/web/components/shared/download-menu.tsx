@@ -8,6 +8,7 @@ import {
   MenuItem, MenuLabel, MenuSub, MenuSubContent, MenuSubTrigger, menuItemClass,
 } from '@/components/shared/item-menu'
 import type { DownloadOption } from '@/types'
+import { useT } from '@/i18n'
 
 /**
  * Pick what a download is: the original upload, or the transcode the server
@@ -78,11 +79,12 @@ function DownloadOptionItems({
   state: LoadState
   onPick: (rendition?: string) => void
 }) {
+  const t = useT()
   if (state === 'loading' || state === 'idle') {
     return (
       <div className="flex items-center gap-2 mx-1 px-2.5 py-2 text-sm text-text-tertiary">
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        Loading…
+        {t("Loading…")}
       </div>
     )
   }
@@ -92,7 +94,7 @@ function DownloadOptionItems({
     return (
       <MenuItem onSelect={() => onPick()} className={menuItemClass}>
         <Download className="h-3.5 w-3.5 text-text-tertiary" />
-        Download
+        {t("Download")}
       </MenuItem>
     )
   }
@@ -104,7 +106,7 @@ function DownloadOptionItems({
           onSelect={() => onPick(option.id)}
           className={menuItemClass}
         >
-          <span className="flex-1 text-text-primary">{option.label}</span>
+          <span className="flex-1 text-text-primary">{t(option.label)}</span>
           <span className="text-xs text-text-tertiary tabular-nums">{optionDetail(option)}</span>
         </MenuItem>
       ))}
@@ -124,6 +126,7 @@ export function DownloadMenu({
   children: React.ReactNode
   align?: 'start' | 'center' | 'end'
 }) {
+  const t = useT()
   const { options, state, refresh } = useDownloadOptions(load)
   const contentRef = React.useRef<HTMLDivElement>(null)
   useFocusFirstItemWhenLoaded(contentRef, state)
@@ -140,7 +143,7 @@ export function DownloadMenu({
           // sit inside clickable cards and rows.
           onClick={(e) => e.stopPropagation()}
         >
-          <MenuLabel>Download</MenuLabel>
+          <MenuLabel>{t("Download")}</MenuLabel>
           <DownloadOptionItems options={options} state={state} onPick={onPick} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -169,6 +172,7 @@ export function DownloadSubmenu({
   label?: string
   overParent?: number
 }) {
+  const t = useT()
   const { options, state, refresh } = useDownloadOptions(load)
   const contentRef = React.useRef<HTMLDivElement>(null)
   useFocusFirstItemWhenLoaded(contentRef, state)
@@ -183,7 +187,7 @@ export function DownloadSubmenu({
         onPointerLeave={overParent ? (e) => e.preventDefault() : undefined}
       >
         <Download className="h-3.5 w-3.5 text-text-tertiary" />
-        <span className="flex-1">Download</span>
+        <span className="flex-1">{t("Download")}</span>
         <ChevronRight className="h-3.5 w-3.5 text-text-tertiary" />
       </MenuSubTrigger>
       <MenuSubContent

@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
 import type { LucideIcon } from "lucide-react";
+import { useT } from "@/i18n";
 
 /**
  * The parts an admin tab is built from.
@@ -94,6 +95,7 @@ export function ListState({
   rows?: number;
   children: React.ReactNode;
 }) {
+  const t = useT();
   if (isLoading) {
     return (
       <div className="space-y-2">
@@ -106,7 +108,7 @@ export function ListState({
   if (error) {
     return (
       <p className="text-sm text-status-error">
-        {error instanceof Error ? error.message : "Could not load this list."}
+        {error instanceof Error ? error.message : t("Could not load this list.")}
       </p>
     );
   }
@@ -191,6 +193,7 @@ export function TypedConfirmDialog({
   onConfirm: () => Promise<void>;
 }) {
   const [typed, setTyped] = React.useState("");
+  const t = useT();
   const satisfied = requiredText === null || typed.trim() === requiredText;
 
   // Cleared on the way out rather than in an effect on the way in, so a phrase
@@ -209,6 +212,7 @@ export function TypedConfirmDialog({
       title={title}
       description={description}
       confirmLabel={confirmLabel}
+      cancelLabel={t("Cancel")}
       variant="danger"
       error={error}
       onConfirm={async () => {
@@ -223,7 +227,7 @@ export function TypedConfirmDialog({
             htmlFor="admin-confirm-phrase"
             className="text-sm text-text-secondary"
           >
-            {prompt ?? `Type ${requiredText} to confirm:`}
+            {prompt ?? t("Type {{text}} to confirm:", { text: requiredText })}
           </label>
           <Input
             id="admin-confirm-phrase"

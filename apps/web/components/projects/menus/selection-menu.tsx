@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { Download, FolderInput, Share2, Trash2 } from 'lucide-react'
 import { MenuAction, MenuLabel, MenuSeparator } from '@/components/shared/item-menu'
+import { useT } from '@/i18n'
 
 export interface SelectionActions {
   onShare?: () => void
@@ -16,29 +17,34 @@ export interface SelectionActions {
  * actions, for everything selected rather than the one item under the pointer.
  */
 export function SelectionMenuItems({ count, onShare, onDownload, onMove, onDelete }: SelectionActions & { count: number }) {
+  const t = useT()
   return (
     <>
-      <MenuLabel>{count} items selected</MenuLabel>
+      <MenuLabel>
+        {count === 1
+          ? t('1 item selected')
+          : t('{{count}} items selected', { count })}
+      </MenuLabel>
       {onShare && (
         <MenuAction icon={Share2} onSelect={onShare}>
-          Create Share Link
+          {t("Create Share Link")}
         </MenuAction>
       )}
       {onDownload && (
         <MenuAction icon={Download} onSelect={onDownload}>
-          Download
+          {t("Download")}
         </MenuAction>
       )}
       {onMove && (
         <MenuAction icon={FolderInput} onSelect={onMove}>
-          Move to…
+          {t("Move to…")}
         </MenuAction>
       )}
       {onDelete && (
         <>
           <MenuSeparator />
           <MenuAction icon={Trash2} onSelect={onDelete} danger>
-            Delete
+            {t("Delete")}
           </MenuAction>
         </>
       )}

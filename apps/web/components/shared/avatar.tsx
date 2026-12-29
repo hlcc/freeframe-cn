@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as RadixAvatar from '@radix-ui/react-avatar'
 import { cn } from '@/lib/utils'
 import { readableTextOn } from '@/lib/accent'
+import { useT } from '@/i18n'
 
 type AvatarSize = 'sm' | 'md' | 'lg' | 'xl'
 
@@ -59,6 +60,7 @@ function useStablePictureUrl(src: string | null | undefined) {
 }
 
 export function Avatar({ src: incomingSrc, name, color, size = 'md', className, style }: AvatarProps) {
+  const t = useT()
   const src = useStablePictureUrl(incomingSrc)
   return (
     <RadixAvatar.Root
@@ -72,7 +74,7 @@ export function Avatar({ src: incomingSrc, name, color, size = 'md', className, 
       {src && (
         <RadixAvatar.Image
           src={src}
-          alt={name ?? 'Avatar'}
+          alt={name ?? t('Avatar')}
           className="h-full w-full object-cover"
         />
       )}

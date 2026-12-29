@@ -12,6 +12,7 @@ import { Avatar } from '@/components/shared/avatar'
 import { SkeletonList } from '@/components/shared/skeleton'
 import { useAuthStore } from '@/stores/auth-store'
 import type { ProjectMember, ProjectRole, User } from '@/types'
+import { intlLocale, useI18n, useT } from '@/i18n'
 
 const ROLES: { value: ProjectRole; label: string; description: string }[] = [
   { value: 'owner', label: 'Full Access', description: 'Can manage all resources within the project' },
@@ -28,11 +29,11 @@ function errorText(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback
 }
 
-function formatJoined(iso: string | null | undefined): string {
+function formatJoined(iso: string | null | undefined, intl: string): string {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return d.toLocaleDateString(intl, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 function RoleDropdown({
@@ -47,6 +48,7 @@ function RoleDropdown({
   label: string
   disabled?: boolean
 }) {
+  const t = useT()
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild disabled={disabled}>
@@ -55,7 +57,7 @@ function RoleDropdown({
           aria-label={label}
           className="flex items-center gap-1 rounded text-sm font-medium text-accent hover:text-accent-hover transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
         >
-          {roleLabel(value)}
+          {t(roleLabel(value))}
           <ChevronDown className="h-3.5 w-3.5" />
         </button>
       </DropdownMenu.Trigger>
@@ -75,8 +77,8 @@ function RoleDropdown({
               )}
             >
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-text-primary">{r.label}</p>
-                <p className="mt-0.5 text-xs text-text-tertiary">{r.description}</p>
+                <p className="text-sm font-medium text-text-primary">{t(r.label)}</p>
+                <p className="mt-0.5 text-xs text-text-tertiary">{t(r.description)}</p>
               </div>
               {value === r.value && <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" />}
             </DropdownMenu.Item>
@@ -97,6 +99,7 @@ function AddMember({
   memberIds: Set<string>
   onAdded: () => void
 }) {
+  const t = useT()
   const [query, setQuery] = React.useState('')
   const [results, setResults] = React.useState<User[] | null>(null)
   const [searchError, setSearchError] = React.useState<string | null>(null)
@@ -121,14 +124,14 @@ function AddMember({
       } catch (err) {
         if (cancelled) return
         setResults(null)
-        setSearchError(errorText(err, 'Search failed'))
+        setSearchError(errorText(err, t('Search failed')))
       }
     }, 250)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [query, selected])
+  }, [query, selected, t])
 
   const candidates = (results ?? []).filter((u) => !memberIds.has(u.id))
 
@@ -142,7 +145,7 @@ function AddMember({
       setQuery('')
       onAdded()
     } catch (err) {
-      setError(errorText(err, 'Could not add this person'))
+      setError(errorText(err, t('Could not add this person')))
     } finally {
       setAdding(false)
     }
@@ -150,7 +153,7 @@ function AddMember({
 
   return (
     <section className="rounded-xl border border-border bg-bg-secondary p-4 space-y-3">
-      <h3 className="text-sm font-semibold text-text-primary">Add a member</h3>
+      <h3 className="text-sm font-semibold text-text-primary">{t("Add a member")}</h3>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-bg-tertiary px-3 h-10 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
           <Search className="h-4 w-4 shrink-0 text-text-tertiary" />
@@ -162,23 +165,23 @@ function AddMember({
               setSelected(null)
               setError(null)
             }}
-            placeholder="Name or email"
-            aria-label="Find people by name or email"
+            placeholder={t("Name or email")}
+            aria-label={t("Find people by name or email")}
             className="min-w-0 flex-1 bg-transparent text-[16px] text-text-primary placeholder:text-text-tertiary outline-none [@media(hover:hover)]:text-sm"
           />
         </div>
         <div className="flex items-center justify-between gap-3 sm:justify-end">
-          <RoleDropdown value={role} onChange={setRole} label="Role for the new member" />
+          <RoleDropdown value={role} onChange={setRole} label={t("Role for the new member")} />
           <Button type="button" size="sm" onClick={add} disabled={!selected} loading={adding}>
             <UserPlus className="h-3.5 w-3.5" />
-            Add
+            {t("Add")}
           </Button>
         </div>
       </div>
 
       {searching && results && (
         candidates.length > 0 ? (
-          <ul aria-label="Search results" className="max-h-64 space-y-0.5 overflow-y-auto">
+          <ul aria-label={t("Search results")} className="max-h-64 space-y-0.5 overflow-y-auto">
             {candidates.map((u) => (
               <li key={u.id}>
                 <button
@@ -201,8 +204,8 @@ function AddMember({
         ) : (
           <p className="text-xs text-text-tertiary">
             {results.length > 0
-              ? 'Everyone matching that is already a member.'
-              : 'No one matches that. People need an account on this instance before they can be added.'}
+              ? t('Everyone matching that is already a member.')
+              : t('No one matches that. People need an account on this instance before they can be added.')}
           </p>
         )
       )}
@@ -224,6 +227,9 @@ interface MemberRow extends ProjectMember {
  * Shares its SWR key with the project page, so a change here shows there.
  */
 export function ProjectPeopleTab({ projectId }: { projectId: string }) {
+  const { locale } = useI18n()
+  const intl = intlLocale(locale)
+  const t = useT()
   const currentUserId = useAuthStore((s) => s.user?.id)
   const membersKey = `/projects/${projectId}/members`
   const {
@@ -247,7 +253,7 @@ export function ProjectPeopleTab({ projectId }: { projectId: string }) {
     return (
       <div role="alert" className="rounded-xl border border-border bg-bg-secondary p-6 space-y-3">
         <p className="text-sm text-text-secondary">
-          Members could not be loaded: {errorText(membersError ?? usersError, 'request failed')}
+          {t("Members could not be loaded:")} {errorText(membersError ?? usersError, t('request failed'))}
         </p>
         <Button
           variant="secondary"
@@ -257,7 +263,7 @@ export function ProjectPeopleTab({ projectId }: { projectId: string }) {
             void mutateUsers()
           }}
         >
-          Retry
+          {t("Retry")}
         </Button>
       </div>
     )
@@ -269,7 +275,7 @@ export function ProjectPeopleTab({ projectId }: { projectId: string }) {
   const byId = new Map((users ?? []).map((u) => [u.id, u]))
   const rows: MemberRow[] = members.map((m) => ({ ...m, user: byId.get(m.user_id) }))
   const memberIds = new Set(members.map((m) => m.user_id))
-  const nameOf = (m: MemberRow) => m.user?.name || m.user?.email || 'this member'
+  const nameOf = (m: MemberRow) => m.user?.name || m.user?.email || t('this member')
 
   async function changeRole(m: MemberRow, role: ProjectRole) {
     if (role === m.role) return
@@ -279,7 +285,12 @@ export function ProjectPeopleTab({ projectId }: { projectId: string }) {
       await api.patch(`/projects/${projectId}/members/${m.user_id}`, { role })
       await mutateMembers()
     } catch (err) {
-      setRowError(`Could not change ${nameOf(m)}'s role: ${errorText(err, 'request failed')}`)
+      setRowError(
+        t("Could not change {{name}}'s role: {{error}}", {
+          name: nameOf(m),
+          error: errorText(err, t('request failed')),
+        }),
+      )
     } finally {
       setChanging(null)
     }
@@ -291,7 +302,7 @@ export function ProjectPeopleTab({ projectId }: { projectId: string }) {
     try {
       await api.delete(`/projects/${projectId}/members/${removing.user_id}`)
     } catch (err) {
-      setRemoveError(errorText(err, 'Could not remove this member'))
+      setRemoveError(errorText(err, t('Could not remove this member')))
       // Keeps the dialog open with the reason.
       throw err
     }
@@ -306,16 +317,16 @@ export function ProjectPeopleTab({ projectId }: { projectId: string }) {
 
       <section className="overflow-hidden rounded-xl border border-border bg-bg-secondary">
         <h3 className="border-b border-border px-4 py-3 text-sm font-semibold text-text-primary">
-          Members ({rows.length})
+          {t('Members ({{count}})', { count: rows.length })}
         </h3>
         <table className="w-full text-sm">
           <thead className="sr-only sm:not-sr-only">
             <tr className="border-b border-border bg-bg-tertiary text-left text-xs font-medium text-text-tertiary">
-              <th className="px-4 py-2.5 font-medium">User</th>
-              <th className="px-4 py-2.5 font-medium">Role</th>
-              <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Joined</th>
+              <th className="px-4 py-2.5 font-medium">{t("User")}</th>
+              <th className="px-4 py-2.5 font-medium">{t("Role")}</th>
+              <th className="hidden px-4 py-2.5 font-medium sm:table-cell">{t("Joined")}</th>
               <th className="px-4 py-2.5 text-right font-medium">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("Actions")}</span>
               </th>
             </tr>
           </thead>
@@ -340,11 +351,11 @@ export function ProjectPeopleTab({ projectId }: { projectId: string }) {
                       />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-text-primary">
-                          {m.user?.name ?? 'Unknown user'}
-                          {isSelf && <span className="ml-1.5 text-xs font-normal text-text-tertiary">(you)</span>}
+                          {m.user?.name ?? t('Unknown user')}
+                          {isSelf && <span className="ml-1.5 text-xs font-normal text-text-tertiary">{t("(you)")}</span>}
                         </p>
                         <p className="truncate text-xs text-text-tertiary">{m.user?.email}</p>
-                        <p className="text-2xs text-text-tertiary sm:hidden">Joined {formatJoined(m.invited_at)}</p>
+                        <p className="text-2xs text-text-tertiary sm:hidden">{t("Joined")} {formatJoined(m.invited_at, intl)}</p>
                       </div>
                     </div>
                   </td>
@@ -352,17 +363,17 @@ export function ProjectPeopleTab({ projectId }: { projectId: string }) {
                     {isSelf ? (
                       <span
                         className="inline-flex items-center gap-1 text-xs font-medium text-text-tertiary"
-                        title="You cannot change your own role"
+                        title={t("You cannot change your own role")}
                       >
                         {m.role === 'owner' && <Crown className="h-3 w-3" />}
-                        {roleLabel(m.role)}
+                        {t(roleLabel(m.role))}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5">
                         <RoleDropdown
                           value={m.role}
                           onChange={(r) => void changeRole(m, r)}
-                          label={`Role for ${nameOf(m)}`}
+                          label={t('Role for {{name}}', { name: nameOf(m) })}
                           disabled={changing === m.user_id}
                         />
                         {changing === m.user_id && <Loader2 className="h-3.5 w-3.5 animate-spin text-text-tertiary" />}
@@ -370,13 +381,13 @@ export function ProjectPeopleTab({ projectId }: { projectId: string }) {
                     )}
                   </td>
                   <td className="hidden whitespace-nowrap px-4 py-3 text-xs text-text-tertiary sm:table-cell">
-                    {formatJoined(m.invited_at)}
+                    {formatJoined(m.invited_at, intl)}
                   </td>
                   <td className="whitespace-nowrap py-3 pl-1 pr-3 text-right sm:px-4">
                     {!isSelf && (
                       <button
                         type="button"
-                        aria-label={`Remove ${nameOf(m)}`}
+                        aria-label={t('Remove {{name}}', { name: nameOf(m) })}
                         onClick={() => {
                           setRemoveError(null)
                           setRemoving(m)
@@ -400,9 +411,9 @@ export function ProjectPeopleTab({ projectId }: { projectId: string }) {
         onOpenChange={(open) => {
           if (!open) setRemoving(null)
         }}
-        title={removing ? `Remove ${nameOf(removing)}?` : 'Remove member?'}
-        description="They lose access to this project straight away. You can add them again later."
-        confirmLabel="Remove"
+        title={removing ? t('Remove {{name}}?', { name: nameOf(removing) }) : t('Remove member?')}
+        description={t("They lose access to this project straight away. You can add them again later.")}
+        confirmLabel={t("Remove")}
         variant="danger"
         error={removeError}
         onConfirm={remove}

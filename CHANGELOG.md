@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Simplified Chinese interface.** Source-level i18n (`apps/web/i18n/`): UI strings go through `t('English source')` with Chinese messages in `zh-CN.ts`, a language picker under **Settings → Account → Language**. With no saved choice the app follows the browser language; the server resolves the locale from a cookie / `Accept-Language` so the first paint is already in the right language; a missing entry falls back to the English key. `i18n/__tests__/dictionary-keys.test.ts` guards that every literal `t()` key has a Chinese entry. See [`docs/fork-customizations.md`](docs/fork-customizations.md).
+- **Uploader and review status in the viewer's Fields tab.** The asset viewer now shows who uploaded the version on screen (resolved from the version's `created_by`), and a version-bound review status derived from that version's verdicts (Approved / Changes needed / Rejected / Pending review). It follows the version switcher and live verdict updates, using the existing API. (`components/review/version-fields.tsx`)
+
+### Changed
+- **Notifications default to in-app only.** New users, and existing users who never saved notification preferences, now get in-app notifications without email: `email_frequency` defaults to `never` and every channel to `in_app`; the backend actually honours these preferences (`apps/api/services/notification_preferences.py`) for mentions, replies, new comments, approvals, assignments and due-soon reminders. Choosing **All On** together with a non-`never` frequency still enables the existing emails; explicit saved choices are unchanged.
+
 ## [1.25.0] - 2026-12-26
 
 Comments and exported markers land on the frame that was on screen, videos show their thumbnail before playback, share links preview with a thumbnail or logo and their title, and Flatten Folders lists what is in the folders, with fixes for the review page and the version menu.

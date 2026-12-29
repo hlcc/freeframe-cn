@@ -3,6 +3,7 @@
 import useSWR from 'swr'
 import { api } from '@/lib/api'
 import type { Comment, Annotation, CommentReaction } from '@/types'
+import { tNow } from '@/i18n'
 
 // ─── Extended comment type with nested data ───────────────────────────────────
 
@@ -87,8 +88,8 @@ export function useComments(assetId: string | null, versionId: string | null) {
     visibility?: string,
     mentionUserIds?: string[],
   ): Promise<CommentWithReplies> {
-    if (!assetId) throw new Error('No asset selected')
-    if (!versionId) throw new Error('No version selected')
+    if (!assetId) throw new Error(tNow('No asset selected'))
+    if (!versionId) throw new Error(tNow('No version selected'))
 
     const payload: CreateCommentPayload = { body, version_id: versionId }
     if (timecodeStart !== undefined) payload.timecode_start = timecodeStart

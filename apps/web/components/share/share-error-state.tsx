@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Clock, RefreshCw } from 'lucide-react'
 import { PoweredByBadge } from '@/components/shared/powered-by-badge'
+import { useT } from '@/i18n'
 
 interface ShareErrorStateProps {
   expired?: boolean
@@ -17,12 +18,17 @@ interface ShareErrorStateProps {
  * (network, timeout, rate limit, 5xx) rather than the link being unknown.
  */
 export function ShareErrorState({ expired, unavailable }: ShareErrorStateProps) {
-  const title = unavailable ? 'Please try again' : expired ? 'Link expired' : 'Link not found'
-  const message = unavailable
-    ? 'This link could not be checked right now. Refresh the page in a moment.'
+  const t = useT()
+  const title = unavailable
+    ? t('Please try again')
     : expired
-      ? 'This share link has expired and is no longer accessible.'
-      : 'This share link is invalid or has been removed.'
+      ? t('Link expired')
+      : t('Link not found')
+  const message = unavailable
+    ? t('This link could not be checked right now. Refresh the page in a moment.')
+    : expired
+      ? t('This share link has expired and is no longer accessible.')
+      : t('This share link is invalid or has been removed.')
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg-primary p-4">

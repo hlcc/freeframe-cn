@@ -1,6 +1,7 @@
 import { withBasePath } from './base-path'
 import { subjectOf } from './jwt-subject'
 import { API_URL, usesRefreshCookie, webClientHeaders } from './auth-transport'
+import { tNow } from '@/i18n'
 
 const ACCESS_TOKEN_KEY = 'ff_access_token'
 const REFRESH_TOKEN_KEY = 'ff_refresh_token'
@@ -181,7 +182,7 @@ function leaveForLogin(path: string): void | Promise<boolean> {
     window.location.href = withBasePath(path)
     return true
   }).catch(() => {
-    window.alert('Could not end your session. Please try again.')
+    window.alert(tNow('Could not end your session. Please try again.'))
     return false
   })
 }

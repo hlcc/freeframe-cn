@@ -4,6 +4,7 @@ import * as React from "react";
 import { Bell, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
+import { useT } from '@/i18n'
 
 const commentNotifications = [
   {
@@ -53,16 +54,17 @@ interface NotifPrefs {
 }
 
 const defaults: NotifPrefs = {
-  email_frequency: "instant",
-  general_comments: "all_on",
-  comment_replies: "all_on",
-  mentions: "all_on",
-  other_uploads: "all_on",
-  status_updates: "all_on",
-  assigned_to_you: "all_on",
+  email_frequency: "never",
+  general_comments: "in_app",
+  comment_replies: "in_app",
+  mentions: "in_app",
+  other_uploads: "in_app",
+  status_updates: "in_app",
+  assigned_to_you: "in_app",
 };
 
 export default function NotificationsPage() {
+  const t = useT()
   const { user } = useAuthStore();
   const [prefs, setPrefs] = React.useState<NotifPrefs>(defaults);
   const [saving, setSaving] = React.useState(false);
@@ -103,10 +105,10 @@ export default function NotificationsPage() {
         </div>
         <div className="flex-1">
           <h2 className="text-lg font-semibold text-text-primary">
-            Notifications
+            {t("Notifications")}
           </h2>
           <p className="text-sm text-text-secondary">
-            Manage your notification preferences
+            {t("Manage your notification preferences")}
           </p>
         </div>
         {saving && (
@@ -120,21 +122,21 @@ export default function NotificationsPage() {
           <Bell className="h-5 w-5 text-text-secondary mt-0.5" />
           <div className="flex-1">
             <h3 className="text-sm font-medium text-text-primary">
-              Email Notifications Frequency
+              {t("Email Notifications Frequency")}
             </h3>
             <p className="text-xs text-text-tertiary mt-1">
-              Email updates will be sent to your email address
+              {t("Email updates will be sent to your email address")}
             </p>
             <select
               value={prefs.email_frequency}
               onChange={(e) => updatePref("email_frequency", e.target.value)}
               className="mt-3 w-40 rounded-md border border-border bg-bg-tertiary px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent"
             >
-              <option value="instant">Instantly</option>
-              <option value="15min">15 Minutes</option>
-              <option value="hourly">Hourly</option>
-              <option value="daily">Daily</option>
-              <option value="never">Never</option>
+              <option value="instant">{t("Instantly")}</option>
+              <option value="15min">{t("15 Minutes")}</option>
+              <option value="hourly">{t("Hourly")}</option>
+              <option value="daily">{t("Daily")}</option>
+              <option value="never">{t("Never")}</option>
             </select>
           </div>
         </div>
@@ -142,7 +144,7 @@ export default function NotificationsPage() {
 
       {/* Comments Section */}
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-text-primary">Comments</h3>
+        <h3 className="text-sm font-semibold text-text-primary">{t("Comments")}</h3>
         <div className="space-y-3">
           {commentNotifications.map((item) => (
             <div
@@ -151,20 +153,20 @@ export default function NotificationsPage() {
             >
               <div>
                 <h4 className="text-sm font-medium text-text-primary">
-                  {item.title}
+                  {t(item.title)}
                 </h4>
                 <p className="text-xs text-text-tertiary mt-0.5">
-                  {item.description}
+                  {t(item.description)}
                 </p>
               </div>
               <select
-                value={prefs[item.id] || "all_on"}
+                value={prefs[item.id] || "in_app"}
                 onChange={(e) => updatePref(item.id, e.target.value)}
                 className="rounded-md border border-border bg-bg-tertiary px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent"
               >
-                <option value="all_on">All On</option>
-                <option value="in_app">In-App Only</option>
-                <option value="all_off">All Off</option>
+                <option value="all_on">{t("All On")}</option>
+                <option value="in_app">{t("In-App Only")}</option>
+                <option value="all_off">{t("All Off")}</option>
               </select>
             </div>
           ))}
@@ -173,7 +175,7 @@ export default function NotificationsPage() {
 
       {/* Assets Section */}
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-text-primary">Assets</h3>
+        <h3 className="text-sm font-semibold text-text-primary">{t("Assets")}</h3>
         <div className="space-y-3">
           {assetNotifications.map((item) => (
             <div
@@ -182,20 +184,20 @@ export default function NotificationsPage() {
             >
               <div>
                 <h4 className="text-sm font-medium text-text-primary">
-                  {item.title}
+                  {t(item.title)}
                 </h4>
                 <p className="text-xs text-text-tertiary mt-0.5">
-                  {item.description}
+                  {t(item.description)}
                 </p>
               </div>
               <select
-                value={prefs[item.id] || "all_on"}
+                value={prefs[item.id] || "in_app"}
                 onChange={(e) => updatePref(item.id, e.target.value)}
                 className="rounded-md border border-border bg-bg-tertiary px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent"
               >
-                <option value="all_on">All On</option>
-                <option value="in_app">In-App Only</option>
-                <option value="all_off">All Off</option>
+                <option value="all_on">{t("All On")}</option>
+                <option value="in_app">{t("In-App Only")}</option>
+                <option value="all_off">{t("All Off")}</option>
               </select>
             </div>
           ))}
@@ -204,8 +206,7 @@ export default function NotificationsPage() {
 
       <div className="p-4 rounded-lg bg-bg-tertiary border border-border">
         <p className="text-xs text-text-secondary">
-          You will always get important administrative emails, such as password
-          resets and account billing.
+          {t("You will always get important administrative emails, such as password resets and account billing.")}
         </p>
       </div>
     </div>

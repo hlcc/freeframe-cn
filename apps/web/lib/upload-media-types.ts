@@ -17,6 +17,7 @@
  * reads that file and fails when the two differ.
  */
 import type { DropFile } from '@/lib/upload-folder-walk'
+import { tNow } from '@/i18n'
 
 /** Every media type `/upload/initiate` accepts, aliases included. */
 export const ALLOWED_MIME_TYPES: readonly string[] = [
@@ -222,17 +223,36 @@ export function planNotes(plan: DropPlan): string[] {
   const lines: string[] = []
   if (plan.skipped.count > 0) {
     const n = plan.skipped.count
-    let line = `Skipped ${files(n)} that can't be uploaded`
+    let line =
+      n === 1
+        ? tNow("Skipped 1 file that can't be uploaded")
+        : tNow("Skipped {{count}} files that can't be uploaded", { count: n })
     const exts = plan.skipped.extensions
     if (exts.length > 0) {
       const more = exts.length - NAMED_EXTENSIONS
-      line += ` (${exts.slice(0, NAMED_EXTENSIONS).join(', ')}${more > 0 ? ` and ${more} more` : ''})`
+      const named = exts.slice(0, NAMED_EXTENSIONS).join(', ')
+      line += more > 0
+        ? ` ${tNow('({{exts}} and {{more}} more)', { exts: named, more })}`
+        : ` (${named})`
     }
     lines.push(line)
   }
-  if (plan.empty > 0) lines.push(`Skipped ${files(plan.empty)} with nothing in ${plan.empty === 1 ? 'it' : 'them'}`)
+  if (plan.empty > 0) {
+    lines.push(
+      plan.empty === 1
+        ? tNow('Skipped 1 file with nothing in it')
+        : tNow('Skipped {{count}} files with nothing in them', { count: plan.empty }),
+    )
+  }
   if (plan.nameTooLong > 0) {
-    lines.push(`Skipped ${files(plan.nameTooLong)} whose name is longer than ${MAX_FILE_NAME_LENGTH} characters`)
+    lines.push(
+      plan.nameTooLong === 1
+        ? tNow('Skipped 1 file whose name is longer than {{max}} characters', { max: MAX_FILE_NAME_LENGTH })
+        : tNow('Skipped {{count}} files whose name is longer than {{max}} characters', {
+            count: plan.nameTooLong,
+            max: MAX_FILE_NAME_LENGTH,
+          }),
+    )
   }
   return lines
 }

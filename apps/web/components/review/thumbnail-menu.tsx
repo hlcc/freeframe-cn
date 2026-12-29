@@ -8,6 +8,7 @@ import { cn, formatTimecode } from '@/lib/utils'
 import { DotsMenu, MenuAction, MenuSeparator } from '@/components/shared/item-menu'
 import { useToast } from '@/components/shared/toast'
 import type { AssetVersion } from '@/types'
+import { useT } from '@/i18n'
 
 /** What each thumbnail endpoint answers: the version's thumbnail now. */
 export interface ThumbnailResponse {
@@ -59,6 +60,7 @@ export function ThumbnailMenu({
   /** The player's touch size: its compact row uses 44px targets. */
   compact?: boolean
 }) {
+  const t = useT()
   const toast = useToast()
   const [busy, setBusy] = React.useState(false)
   const fileInput = React.useRef<HTMLInputElement>(null)
@@ -70,7 +72,7 @@ export function ThumbnailMenu({
       onChanged(await work())
       toast.success(done)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not change the thumbnail')
+      toast.error(err instanceof Error ? err.message : t('Could not change the thumbnail'))
     } finally {
       setBusy(false)
     }
@@ -79,16 +81,16 @@ export function ThumbnailMenu({
   const setFromFrame = () =>
     run(
       () => api.put<ThumbnailResponse>(base, { time_seconds: Math.max(0, currentTime) }),
-      `Thumbnail set to the frame at ${formatTimecode(currentTime)}`,
+      t('Thumbnail set to the frame at {{timecode}}', { timecode: formatTimecode(currentTime) }),
     )
 
   const uploadImage = (file: File) => {
     const form = new FormData()
     form.append('file', file)
-    return run(() => api.upload<ThumbnailResponse>(`${base}/image`, form), 'Thumbnail image uploaded')
+    return run(() => api.upload<ThumbnailResponse>(`${base}/image`, form), t('Thumbnail image uploaded'))
   }
 
-  const reset = () => run(() => api.delete<ThumbnailResponse>(base), 'Thumbnail reset to automatic')
+  const reset = () => run(() => api.delete<ThumbnailResponse>(base), t('Thumbnail reset to automatic'))
 
   return (
     <>
@@ -108,16 +110,16 @@ export function ThumbnailMenu({
         items={
           <>
             <MenuAction icon={Camera} onSelect={() => void setFromFrame()}>
-              Use current frame ({formatTimecode(currentTime)})
+              {t('Use current frame ({{timecode}})', { timecode: formatTimecode(currentTime) })}
             </MenuAction>
             <MenuAction icon={ImageUp} onSelect={() => fileInput.current?.click()}>
-              Upload image…
+              {t("Upload image…")}
             </MenuAction>
             {hasCustom && (
               <>
                 <MenuSeparator />
                 <MenuAction icon={RotateCcw} onSelect={() => void reset()}>
-                  Reset to automatic
+                  {t("Reset to automatic")}
                 </MenuAction>
               </>
             )}
@@ -127,8 +129,8 @@ export function ThumbnailMenu({
         <button
           type="button"
           disabled={busy}
-          aria-label="Thumbnail"
-          title="Set the thumbnail"
+          aria-label={t("Thumbnail")}
+          title={t("Set the thumbnail")}
           className={cn(
             'flex items-center justify-center rounded text-text-tertiary hover:text-text-primary hover:bg-bg-hover transition-colors disabled:opacity-60',
             compact ? 'h-11 w-11' : 'h-7 w-7',

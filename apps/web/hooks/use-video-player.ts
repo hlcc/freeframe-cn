@@ -4,6 +4,7 @@ import Hls, { type Level } from 'hls.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReviewStore } from '@/stores/review-store'
 import { hlsStartConfig, saveBandwidth } from '@/lib/hls-bandwidth'
+import { tNow } from '@/i18n'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -299,7 +300,7 @@ export function useVideoPlayer(
     }
     const onError = () => {
       setIsLoading(false)
-      setError('Video playback error')
+      setError(tNow('Video playback error'))
     }
     const onProgress = () => {
       if (video.buffered.length > 0) {
@@ -349,7 +350,7 @@ export function useVideoPlayer(
 
       hls.on(Hls.Events.ERROR, (_event, data) => {
         if (data.fatal) {
-          setError(`HLS error: ${data.type}`)
+          setError(tNow('HLS error: {{type}}', { type: data.type }))
           setIsLoading(false)
         }
       })

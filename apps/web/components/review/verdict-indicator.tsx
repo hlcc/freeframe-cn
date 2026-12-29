@@ -5,7 +5,6 @@ import * as Popover from '@radix-ui/react-popover'
 import { Check, Pencil, X, type LucideIcon } from 'lucide-react'
 import { cn, formatRelativeTime } from '@/lib/utils'
 import {
-  verdictCountToneLabel,
   verdictTone,
   VERDICT_LABEL,
   VERDICT_TONE_TEXT_CLASS,
@@ -13,6 +12,8 @@ import {
   type VerdictTone,
 } from '@/lib/verdicts'
 import type { Verdict } from '@/types'
+import { useT } from '@/i18n'
+import { verdictCountToneLabelText } from './verdict-count-label'
 
 const TONE_VIEW: Record<VerdictTone, { Icon: LucideIcon; label: string }> = {
   approved: { Icon: Check, label: VERDICT_LABEL.approved },
@@ -56,6 +57,7 @@ function VerdictPopover({
   onRemove,
   tone,
 }: VerdictIndicatorProps & { tone: VerdictTone }) {
+  const t = useT()
   const [open, setOpen] = React.useState(false)
   const [confirmingId, setConfirmingIdState] = React.useState<string | null>(null)
   // What the timer and handlers need to read without going stale.
@@ -137,7 +139,7 @@ function VerdictPopover({
       <Popover.Trigger asChild>
         <button
           type="button"
-          aria-label={verdictCountToneLabel(verdicts.length, tone)}
+          aria-label={verdictCountToneLabelText(t, verdicts.length, tone)}
           data-tone={tone}
           onClick={handleTriggerClick}
           onPointerEnter={handleTriggerEnter}
@@ -210,6 +212,7 @@ function VerdictRow({
   onCancelRemove: () => void
   onConfirmRemove: () => void
 }) {
+  const t = useT()
   const tone = VERDICT_VALUE_TONE[verdict.status]
   const { Icon, label } = TONE_VIEW[tone]
   const outsider = verdict.who.is_guest || verdict.who.kind === 'external'
@@ -222,15 +225,15 @@ function VerdictRow({
           <span className="truncate text-sm font-medium text-text-primary">{verdict.who.name}</span>
           {outsider && (
             <span className="rounded bg-bg-hover px-1.5 py-px text-2xs font-medium text-text-secondary">
-              Guest
+              {t("Guest")}
             </span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-x-1.5 text-2xs text-text-tertiary">
-          <span className={VERDICT_TONE_TEXT_CLASS[tone]}>{label}</span>
-          {verdict.via_link_title && <span>{`via ${verdict.via_link_title}`}</span>}
+          <span className={VERDICT_TONE_TEXT_CLASS[tone]}>{t(label)}</span>
+          {verdict.via_link_title && <span>{t('via {{title}}', { title: verdict.via_link_title })}</span>}
           <time dateTime={verdict.updated_at} title={new Date(verdict.updated_at).toLocaleString()}>
-            {formatRelativeTime(verdict.updated_at)}
+            {formatRelativeTime(verdict.updated_at, t)}
           </time>
         </div>
         {verdict.note && (
@@ -238,21 +241,21 @@ function VerdictRow({
         )}
         {canRemove &&
           (confirming ? (
-            <div role="group" aria-label={`Remove ${verdict.who.name}'s verdict`} className="mt-1.5 flex items-center gap-2 text-xs">
-              <span className="text-text-secondary">Remove this verdict?</span>
+            <div role="group" aria-label={t("Remove {{name}}'s verdict", { name: verdict.who.name })} className="mt-1.5 flex items-center gap-2 text-xs">
+              <span className="text-text-secondary">{t("Remove this verdict?")}</span>
               <button
                 type="button"
                 onClick={onConfirmRemove}
                 className="font-medium text-status-error hover:underline"
               >
-                Remove
+                {t("Remove")}
               </button>
               <button
                 type="button"
                 onClick={onCancelRemove}
                 className="text-text-tertiary hover:text-text-primary hover:underline"
               >
-                Cancel
+                {t("Cancel")}
               </button>
             </div>
           ) : (
@@ -261,7 +264,7 @@ function VerdictRow({
               onClick={onAskRemove}
               className="mt-1.5 text-xs text-text-tertiary hover:text-status-error hover:underline"
             >
-              Remove
+              {t("Remove")}
             </button>
           ))}
       </div>

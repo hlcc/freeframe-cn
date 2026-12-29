@@ -1,4 +1,5 @@
 import { getAccessToken } from './auth'
+import { tNow } from '@/i18n'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
@@ -6,7 +7,7 @@ export type ExportFormat = 'edl' | 'fcpxml' | 'premiere_xml' | 'csv'
 
 export class FpsRequiredError extends Error {
   constructor() {
-    super('Frame rate required')
+    super(tNow('Frame rate required'))
     this.name = 'FpsRequiredError'
   }
 }
@@ -41,10 +42,10 @@ export async function exportComments(opts: {
     // string form turned every one of those into a bare "Export failed", which
     // is the same amount of information as saying nothing.
     throw new Error(
-      typeof detail === 'string' ? detail : detail?.message || 'Export failed',
+      typeof detail === 'string' ? detail : detail?.message || tNow('Export failed'),
     )
   }
-  if (!res.ok) throw new Error(`Export failed (${res.status})`)
+  if (!res.ok) throw new Error(tNow('Export failed ({{status}})', { status: res.status }))
 
   const blob = await res.blob()
   const match = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')

@@ -11,6 +11,7 @@ import { useFolderMenu } from './menus/folder-menu'
 import type { Folder as FolderType, AssetResponse } from '@/types'
 import { carriesFiles } from '@/lib/drag'
 import { collectDataTransfer, type Collected } from '@/lib/upload-folder-walk'
+import { useT } from '@/i18n'
 
 function ThumbCell({ asset, className }: { asset: AssetResponse; className?: string }) {
   const [failed, setFailed] = React.useState(false)
@@ -117,6 +118,7 @@ export function FolderCard({
   fileDragActive,
   className,
 }: FolderCardProps) {
+  const t = useT()
   const [isDragOver, setIsDragOver] = useState(false)
   const { items: menuItems, dialogs: menuDialogs } = useFolderMenu(folder, {
     onShare,
@@ -260,7 +262,7 @@ export function FolderCard({
             {menuItems && (
               <DotsMenu items={menuItems}>
                 <button
-                  aria-label={`${folder.name} menu`}
+                  aria-label={t('{{name}} menu', { name: folder.name })}
                   className="opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100 flex items-center justify-center h-6 w-6 rounded hover:bg-bg-hover transition-opacity shrink-0"
                   // Opening the menu is not a click on the folder.
                   onClick={(e) => e.stopPropagation()}
@@ -271,7 +273,9 @@ export function FolderCard({
             )}
           </div>
           <p className="text-xs text-text-tertiary mt-0.5">
-            {folder.item_count} {folder.item_count === 1 ? 'Item' : 'Items'}
+            {folder.item_count === 1
+              ? t('1 Item')
+              : t('{{count}} Items', { count: folder.item_count })}
           </p>
         </div>
       </div>

@@ -102,12 +102,13 @@ describe('the rail', () => {
     expect(container.querySelector('aside')).toBeNull()
   })
 
-  it('lists Profile, Appearance and Notifications under Account', () => {
+  it('lists Profile, Appearance, Language and Notifications under Account', () => {
     const { container } = renderAt('/settings/appearance')
     const rail = within(container.querySelector('aside') as HTMLElement)
     expect(rail.getAllByRole('link').map((l) => l.textContent)).toEqual([
       'Profile',
       'Appearance',
+      'Language',
       'Notifications',
     ])
     expect(rail.getByRole('link', { name: 'Appearance' })).toHaveAttribute('aria-current', 'page')

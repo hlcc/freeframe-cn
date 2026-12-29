@@ -1,3 +1,5 @@
+import { tNow } from '@/i18n'
+
 /**
  * Turning a picked file into the image that gets uploaded as a profile picture.
  *
@@ -50,10 +52,10 @@ export async function prepareLogo(file: File): Promise<Blob> {
 
 function checkInput(file: File): void {
   if (!(AVATAR_INPUT_TYPES as readonly string[]).includes(file.type)) {
-    throw new AvatarImageError('Choose a PNG, JPG or WEBP image')
+    throw new AvatarImageError(tNow('Choose a PNG, JPG or WEBP image'))
   }
   if (file.size > AVATAR_MAX_INPUT_BYTES) {
-    throw new AvatarImageError('Image must be under 10 MB')
+    throw new AvatarImageError(tNow('Image must be under 10 MB'))
   }
 }
 
@@ -77,7 +79,7 @@ async function encode(
     // doesn't come out on its side.
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   } catch {
-    throw new AvatarImageError("That image couldn't be read")
+    throw new AvatarImageError(tNow("That image couldn't be read"))
   }
 
   const { sx, sy, sw, sh, dw, dh } = rectFor(bitmap.width, bitmap.height)
@@ -87,7 +89,7 @@ async function encode(
   const ctx = canvas.getContext('2d')
   if (!ctx) {
     bitmap.close()
-    throw new AvatarImageError("That image couldn't be read")
+    throw new AvatarImageError(tNow("That image couldn't be read"))
   }
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, dw, dh)
@@ -98,6 +100,6 @@ async function encode(
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/webp', 0.9),
   )
-  if (!blob) throw new AvatarImageError("That image couldn't be read")
+  if (!blob) throw new AvatarImageError(tNow("That image couldn't be read"))
   return blob
 }

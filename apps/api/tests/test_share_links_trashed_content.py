@@ -34,6 +34,10 @@ import bcrypt
 import pytest
 from sqlalchemy.orm import Session
 
+from apps.api.services.notification_preferences import (
+    ASSIGNMENT, COMMENT, MENTION, REPLY, STATUS, UPLOAD,
+)
+
 NOT_FOUND = (404, {"detail": "Share link not found"})
 PASSWORD = "correct horse battery"
 
@@ -104,6 +108,19 @@ def _seed(db):
 
     w.owner, w.editor, w.viewer = user("owner"), user("editor"), user("viewer")
     w.direct, w.creator = user("direct"), user("creator")
+    # These tests pin verdict notifications/emails that predate the fork's
+    # in-app-only default. The asset creator explicitly opts into email; the
+    # unchanged default (no preferences -> in-app only) is covered in
+    # test_notification_preferences.py.
+    w.owner.preferences = {"notifications": {
+        "email_frequency": "instant",
+        COMMENT: "all_on",
+        REPLY: "all_on",
+        MENTION: "all_on",
+        UPLOAD: "all_on",
+        STATUS: "all_on",
+        ASSIGNMENT: "all_on",
+    }}
     w.project = Project(name="P", project_type=ProjectType.team, created_by=w.owner.id)
     db.add(w.project); db.flush()
     for u, role in ((w.owner, ProjectRole.owner), (w.editor, ProjectRole.editor),

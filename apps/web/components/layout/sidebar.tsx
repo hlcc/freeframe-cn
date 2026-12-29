@@ -29,6 +29,7 @@ import { StorageUsage, StorageRing } from '@/components/shared/storage-usage'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useAfterClose } from '@/components/shared/item-menu'
 import type { InstanceSettings } from '@/types'
+import { useT } from '@/i18n'
 
 interface NavItem {
   href: string
@@ -46,6 +47,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
+  const t = useT()
   const pathname = usePathname()
   const { user, logout, isSuperAdmin } = useAuthStore()
   const togglePanel = useUploadStore((s) => s.togglePanel)
@@ -152,7 +154,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     ? 'bg-bg-hover text-text-primary'
                     : 'text-text-secondary hover:bg-bg-hover/60 hover:text-text-primary',
                 )}
-                title={collapsed ? item.label : undefined}
+                title={collapsed ? t(item.label) : undefined}
               >
                 <Icon
                   className="h-[18px] w-[18px] shrink-0"
@@ -162,7 +164,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                   <span
                     className={cn('text-[13px]', isActive && 'font-medium')}
                   >
-                    {item.label}
+                    {t(item.label)}
                   </span>
                 )}
               </Link>
@@ -181,7 +183,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                 ? 'bg-bg-hover text-text-primary'
                 : 'text-text-secondary hover:bg-bg-hover/60 hover:text-text-primary',
             )}
-            title={collapsed ? 'Notifications' : undefined}
+            title={collapsed ? t('Notifications') : undefined}
           >
             <div className="relative shrink-0">
               <Bell
@@ -196,7 +198,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             </div>
             {!collapsed && (
               <span className={cn('text-[13px]', notifOpen && 'font-medium')}>
-                Notifications
+                {t("Notifications")}
               </span>
             )}
           </button>
@@ -211,7 +213,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                 ? 'bg-bg-hover text-text-primary'
                 : 'text-text-secondary hover:bg-bg-hover/60 hover:text-text-primary',
             )}
-            title={collapsed ? 'Uploads' : undefined}
+            title={collapsed ? t('Uploads') : undefined}
           >
             <div className="relative shrink-0">
               <Upload className="h-[18px] w-[18px]" strokeWidth={panelOpen ? 2 : 1.5} />
@@ -223,7 +225,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             </div>
             {!collapsed && (
               <span className={cn('text-[13px]', panelOpen && 'font-medium')}>
-                Uploads
+                {t("Uploads")}
               </span>
             )}
           </button>
@@ -256,13 +258,13 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                   'flex w-full items-center rounded-md text-text-secondary hover:bg-bg-hover hover:text-text-primary transition-colors',
                   collapsed ? 'justify-center h-9 w-9 mx-auto' : 'gap-2.5 px-2 py-1.5',
                 )}
-                title={collapsed ? (user?.name ?? 'Account') : undefined}
+                title={collapsed ? (user?.name ?? t('Account')) : undefined}
               >
                 <Avatar src={user?.avatar_url} name={user?.name} color={user?.avatar_color} size="sm" />
                 {!collapsed && (
                   <div className="flex flex-col items-start overflow-hidden min-w-0">
                     <span className="truncate text-[13px] font-medium text-text-primary leading-tight w-full text-left">
-                      {user?.name ?? 'User'}
+                      {user?.name ?? t('User')}
                     </span>
                     <span className="truncate text-[10px] text-text-tertiary leading-tight w-full text-left">
                       {user?.email ?? ''}
@@ -287,7 +289,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[13px] text-text-secondary hover:bg-bg-hover hover:text-text-primary focus:outline-none"
                   >
                     <User className="h-4 w-4" />
-                    Profile
+                    {t("Profile")}
                   </Link>
                 </DropdownMenu.Item>
                 <DropdownMenu.Item asChild>
@@ -297,7 +299,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[13px] text-text-secondary hover:bg-bg-hover hover:text-text-primary focus:outline-none"
                   >
                     <Settings className="h-4 w-4" />
-                    Settings
+                    {t("Settings")}
                   </Link>
                 </DropdownMenu.Item>
                 <DropdownMenu.Separator className="my-1 h-px bg-border" />
@@ -306,7 +308,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                   className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[13px] text-status-error hover:bg-status-error/10 focus:outline-none"
                 >
                   <LogOut className="h-4 w-4" />
-                  Log out
+                  {t("Log out")}
                 </DropdownMenu.Item>
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
@@ -319,7 +321,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
               'flex w-full items-center rounded-md text-text-tertiary hover:bg-bg-hover hover:text-text-secondary transition-colors',
               collapsed ? 'justify-center h-8 w-8 mx-auto' : 'gap-2 px-2.5 h-8',
             )}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
           >
             <ChevronsLeft
               className={cn(
@@ -327,7 +329,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                 collapsed && 'rotate-180',
               )}
             />
-            {!collapsed && <span className="text-xs">Collapse</span>}
+            {!collapsed && <span className="text-xs">{t("Collapse")}</span>}
           </button>
         </div>
       </aside>
@@ -342,8 +344,8 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       <ConfirmDialog
         open={logoutAsk.open}
         onOpenChange={(open) => setLogoutAsk((ask) => ({ ...ask, open }))}
-        title={`${logoutAsk.uploads} ${logoutAsk.uploads === 1 ? 'upload' : 'uploads'} will stop. Log out anyway?`}
-        confirmLabel="Log out"
+        title={logoutAsk.uploads === 1 ? t('1 upload will stop. Log out anyway?') : t('{{count}} uploads will stop. Log out anyway?', { count: logoutAsk.uploads })}
+        confirmLabel={t("Log out")}
         variant="danger"
         onConfirm={logout}
       />

@@ -9,12 +9,14 @@ import { api } from '@/lib/api'
 import { prepareAvatar, AVATAR_INPUT_TYPES } from '@/lib/avatar-image'
 import { useAuthStore } from '@/stores/auth-store'
 import type { User } from '@/types'
+import { useT } from '@/i18n'
 
 const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/
 // What the picker opens on before a colour has been chosen.
 const DEFAULT_PICKER_COLOR = '#7c3aed'
 
 export function ProfileAvatarEditor() {
+  const t = useT()
   const { user, setUser } = useAuthStore()
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = React.useState(false)
@@ -56,11 +58,11 @@ export function ProfileAvatarEditor() {
         body: blob,
         headers: { 'Content-Type': blob.type },
       })
-      if (!uploadRes.ok) throw new Error('Failed to upload image')
+      if (!uploadRes.ok) throw new Error(t('Failed to upload image'))
       const updated = await api.post<User>(`/users/${user.id}/avatar-confirm`, { key })
       setUser(updated)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed')
+      setError(err instanceof Error ? err.message : t('Upload failed'))
     } finally {
       setUploading(false)
     }
@@ -74,7 +76,7 @@ export function ProfileAvatarEditor() {
       const updated = await api.delete<User>(`/users/${user.id}/avatar`)
       setUser(updated)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Remove failed')
+      setError(err instanceof Error ? err.message : t('Remove failed'))
     } finally {
       setRemoving(false)
     }
@@ -88,7 +90,7 @@ export function ProfileAvatarEditor() {
       const updated = await api.patch<User>(`/users/${user.id}`, { avatar_color: next })
       setUser(updated)
     } catch (err) {
-      setColorError(err instanceof Error ? err.message : 'Failed to save color')
+      setColorError(err instanceof Error ? err.message : t('Failed to save color'))
     } finally {
       setSavingColor(false)
     }
@@ -105,9 +107,9 @@ export function ProfileAvatarEditor() {
         />
 
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-text-primary">Profile picture</p>
+          <p className="text-sm font-medium text-text-primary">{t("Profile picture")}</p>
           <p className="text-xs text-text-tertiary mt-0.5 mb-3">
-            Shown next to your comments, approvals and assignments.
+            {t("Shown next to your comments, approvals and assignments.")}
           </p>
 
           {error && <p className="text-xs text-status-error mb-2">{error}</p>}
@@ -133,7 +135,7 @@ export function ProfileAvatarEditor() {
               ) : (
                 <Upload className="h-3.5 w-3.5" />
               )}
-              {hasPicture ? 'Replace' : 'Upload'}
+              {hasPicture ? t('Replace') : t('Upload')}
             </Button>
             {hasPicture && (
               <Button
@@ -144,34 +146,34 @@ export function ProfileAvatarEditor() {
                 className="text-status-error hover:text-status-error hover:bg-status-error/10"
               >
                 <X className="h-3.5 w-3.5" />
-                Remove
+                {t("Remove")}
               </Button>
             )}
           </div>
 
-          <p className="text-2xs text-text-tertiary mt-2">PNG · JPG · WEBP · max 10 MB</p>
+          <p className="text-2xs text-text-tertiary mt-2">{t("PNG · JPG · WEBP · max 10 MB")}</p>
         </div>
       </div>
 
       {!hasPicture && (
         <div className="space-y-2 rounded-lg border border-border bg-bg-secondary p-4">
           <div>
-            <p className="text-sm font-medium text-text-primary">Circle color</p>
+            <p className="text-sm font-medium text-text-primary">{t("Circle color")}</p>
             <p className="text-xs text-text-tertiary mt-0.5">
-              Shown behind your initials while you don&apos;t have a profile picture.
+              {t("Shown behind your initials while you don't have a profile picture.")}
             </p>
           </div>
           {colorError && <p className="text-xs text-status-error">{colorError}</p>}
           <div className="flex items-center gap-2 pt-1">
             <input
               type="color"
-              aria-label="Circle color"
+              aria-label={t("Circle color")}
               value={colorIsValid ? trimmedColor : savedColor || DEFAULT_PICKER_COLOR}
               onChange={(e) => setColorValue(e.target.value)}
               className="h-9 w-10 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0.5"
             />
             <Input
-              aria-label="Circle color hex"
+              aria-label={t("Circle color hex")}
               value={colorValue}
               onChange={(e) => setColorValue(e.target.value)}
               placeholder={DEFAULT_PICKER_COLOR}
@@ -189,7 +191,7 @@ export function ProfileAvatarEditor() {
               loading={savingColor}
               disabled={!colorIsValid || trimmedColor.toLowerCase() === savedColor}
             >
-              Save
+              {t("Save")}
             </Button>
             {savedColor && (
               <Button
@@ -198,7 +200,7 @@ export function ProfileAvatarEditor() {
                 onClick={() => saveColor(null)}
                 disabled={savingColor}
               >
-                Reset
+                {t("Reset")}
               </Button>
             )}
           </div>

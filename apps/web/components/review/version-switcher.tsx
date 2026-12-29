@@ -11,6 +11,7 @@ import { DownloadSubmenu } from '@/components/shared/download-menu'
 import { downloadAsset, fetchAssetDownloadOptions } from '@/lib/asset-download'
 import { useReviewStore } from '@/stores/review-store'
 import type { AssetVersion, AssetVersionStatus, DeletedAssetVersion } from '@/types'
+import { useT, type TranslateFn } from '@/i18n'
 
 export const versionStatusConfig: Record<
   AssetVersionStatus,
@@ -50,11 +51,16 @@ const DAY_MS = 24 * 60 * 60 * 1000
  * weeks: `restorable_until` is when the retention purge may take it, and once
  * that has passed it is gone at the purge's next run (03:00 UTC).
  */
-export function restorableFor(version: DeletedAssetVersion, now: number = Date.now()): string | null {
+export function restorableFor(
+  version: DeletedAssetVersion,
+  now: number = Date.now(),
+  t?: TranslateFn,
+): string | null {
   if (!version.restorable_until) return null
   const days = Math.ceil((new Date(version.restorable_until).getTime() - now) / DAY_MS)
-  if (days <= 0) return 'removed at the next cleanup'
-  return days === 1 ? 'restorable for 1 more day' : `restorable for ${days} days`
+  if (days <= 0) return t ? t('removed at the next cleanup') : 'removed at the next cleanup'
+  if (days === 1) return t ? t('restorable for 1 more day') : 'restorable for 1 more day'
+  return t ? t('restorable for {{days}} days', { days }) : `restorable for ${days} days`
 }
 
 /**
@@ -132,6 +138,7 @@ const rowItemClass =
 export function VersionSwitcher({
   versions, className, canDelete = false, canDownload = false, onVersionsChanged, onShownVersionDeleted, onCurrentVersionSet,
 }: VersionSwitcherProps) {
+  const t = useT()
   const currentVersion = useReviewStore((s) => s.currentVersion)
   const setCurrentVersion = useReviewStore((s) => s.setCurrentVersion)
   const [pendingDelete, setPendingDelete] = React.useState<AssetVersion | null>(null)
@@ -179,7 +186,7 @@ export function VersionSwitcher({
       )
       latest = res?.latest_version ?? null
     } catch (err) {
-      setDeleteError(err instanceof ApiError ? err.detail : 'Could not delete this version.')
+      setDeleteError(err instanceof ApiError ? err.detail : t('Could not delete this version.'))
       throw err
     }
     // The deleted version cannot stay on screen. Move to what opening the
@@ -209,7 +216,10 @@ export function VersionSwitcher({
       latest = res?.latest_version ?? null
     } catch (err) {
       setMenuError(
-        `v${target.version_number}: ${err instanceof ApiError ? err.detail : 'Could not set the current version.'}`,
+        t('v{{n}}: {{message}}', {
+          n: target.version_number,
+          message: err instanceof ApiError ? err.detail : t('Could not set the current version.'),
+        }),
       )
       return
     }
@@ -230,7 +240,10 @@ export function VersionSwitcher({
       latest = res?.latest_version ?? null
     } catch (err) {
       setMenuError(
-        `v${target.version_number}: ${err instanceof ApiError ? err.detail : 'Could not restore this version.'}`,
+        t('v{{n}}: {{message}}', {
+          n: target.version_number,
+          message: err instanceof ApiError ? err.detail : t('Could not restore this version.'),
+        }),
       )
       refreshDeleted()
       return
@@ -270,7 +283,7 @@ export function VersionSwitcher({
 
   return (
     <div className={cn('flex items-center gap-1.5', className)}>
-      <span className="text-xs text-text-tertiary shrink-0">Version:</span>
+      <span className="text-xs text-text-tertiary shrink-0">{t("Version:")}</span>
       <DropdownMenu.Root
         open={menuOpen}
         onOpenChange={(open) => {
@@ -286,10 +299,10 @@ export function VersionSwitcher({
               <span
                 data-testid="version-status-indicator"
                 className="inline-flex items-center gap-1 text-[11px] text-accent-foreground opacity-90"
-                title={`v${latest.version_number} — ${inFlightCfg.label}`}
+                title={t('v{{n}} — {{status}}', { n: latest.version_number, status: t(inFlightCfg.label) })}
               >
                 {inFlightCfg.icon}
-                {inFlightCfg.label}
+                {t(inFlightCfg.label)}
               </span>
             )}
             {hasMenu && <ChevronDown className="h-3 w-3 opacity-70" />}
@@ -306,7 +319,7 @@ export function VersionSwitcher({
               {rows.map((row) => {
                 const version = row.version
                 if (row.kind === 'deleted') {
-                  const until = restorableFor(row.version)
+                  const until = restorableFor(row.version, undefined, t)
                   return (
                     <div key={version.id} data-testid={`version-row-v${version.version_number}`} className="flex items-center gap-0.5 mx-1">
                       {/* Listed to be restored, not to be watched: never selectable. */}
@@ -318,9 +331,9 @@ export function VersionSwitcher({
                           <span className="line-through">v{version.version_number}</span>
                           {until && <span className="text-[10px] no-underline">{until}</span>}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[11px]" title={until ?? 'Deleted'}>
+                        <span className="inline-flex items-center gap-1 text-[11px]" title={until ?? t('Deleted')}>
                           <Trash2 className="h-2.5 w-2.5" />
-                          Deleted
+                          {t("Deleted")}
                         </span>
                       </DropdownMenu.Item>
                       <VersionActions version={version.version_number}>
@@ -332,7 +345,7 @@ export function VersionSwitcher({
                           }}
                         >
                           <RotateCcw className="h-3.5 w-3.5 text-text-tertiary" />
-                          Restore version
+                          {t("Restore version")}
                         </DropdownMenu.Item>
                       </VersionActions>
                     </div>
@@ -368,16 +381,16 @@ export function VersionSwitcher({
                         v{version.version_number}
                         {isCurrent && (
                           <span className="rounded px-1 py-px text-[10px] font-medium leading-none bg-accent/15 text-accent">
-                            Current
+                            {t("Current")}
                           </span>
                         )}
                       </span>
                       <span
                         className={cn('inline-flex items-center gap-1 text-[11px]', statusCfg.className)}
-                        title={statusCfg.label}
+                        title={t(statusCfg.label)}
                       >
                         {statusCfg.icon}
-                        {statusCfg.label}
+                        {t(statusCfg.label)}
                       </span>
                     </DropdownMenu.Item>
                     {canDelete || canDownloadThis ? (
@@ -390,7 +403,7 @@ export function VersionSwitcher({
                             // flips the list of files over the versions. Laid
                             // over this ⋯ menu instead, it leaves them in view,
                             // and says which version it is for.
-                            label={`Download v${version.version_number}`}
+                            label={t('Download v{{n}}', { n: version.version_number })}
                             overParent={ACTIONS_MENU_MIN_WIDTH}
                             load={() => fetchAssetDownloadOptions(version.asset_id, version.id)}
                             onPick={(rendition) => {
@@ -408,7 +421,7 @@ export function VersionSwitcher({
                             }}
                           >
                             <Pin className="h-3.5 w-3.5 text-text-tertiary" />
-                            Set as current version
+                            {t("Set as current version")}
                           </DropdownMenu.Item>
                         )}
                         {canDelete && (blocker ? (
@@ -422,7 +435,7 @@ export function VersionSwitcher({
                             })}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
-                            Delete version
+                            {t("Delete version")}
                           </DropdownMenu.Item>
                         ))}
                       </VersionActions>
@@ -450,9 +463,9 @@ export function VersionSwitcher({
               setDeleteError(null)
             }
           }}
-          title={`Delete v${pendingDelete?.version_number ?? ''}?`}
-          description={deleteDescription(pendingDelete, sorted)}
-          confirmLabel="Delete version"
+          title={t('Delete v{{n}}?', { n: pendingDelete?.version_number ?? '' })}
+          description={deleteDescription(pendingDelete, sorted, t)}
+          confirmLabel={t("Delete version")}
           variant="danger"
           error={deleteError}
           onConfirm={confirmDelete}
@@ -490,6 +503,7 @@ const actionsSizeClass = 'h-8 w-7 [@media(pointer:coarse)]:h-11 [@media(pointer:
  * nothing.
  */
 function DeleteUnavailable({ reason }: { reason: string }) {
+  const t = useT()
   return (
     <DropdownMenu.Item
       aria-disabled="true"
@@ -499,8 +513,8 @@ function DeleteUnavailable({ reason }: { reason: string }) {
     >
       <Trash2 className="h-3.5 w-3.5 mt-0.5 shrink-0" />
       <span className="flex flex-col max-w-[220px]">
-        Delete version
-        <span className="text-[11px] text-text-tertiary">{reason}</span>
+        {t("Delete version")}
+        <span className="text-[11px] text-text-tertiary">{t(reason)}</span>
       </span>
     </DropdownMenu.Item>
   )
@@ -514,11 +528,12 @@ function DeleteUnavailable({ reason }: { reason: string }) {
  * nothing, so the submenu does not spring open on the way to another row.
  */
 function VersionActions({ version, children }: { version: number; children: React.ReactNode }) {
+  const t = useT()
   const [open, setOpen] = React.useState(false)
   return (
     <DropdownMenu.Sub open={open} onOpenChange={setOpen}>
       <DropdownMenu.SubTrigger
-        aria-label={`Actions for v${version}`}
+        aria-label={t('Actions for v{{n}}', { n: version })}
         className={cn(
           actionsSizeClass,
           'flex items-center justify-center shrink-0 rounded-lg text-text-tertiary outline-none cursor-pointer data-[highlighted]:bg-bg-hover data-[highlighted]:text-text-primary hover:bg-bg-hover hover:text-text-primary data-[state=open]:bg-bg-hover',
@@ -551,11 +566,11 @@ function VersionActions({ version, children }: { version: number; children: Reac
   )
 }
 
-function deleteDescription(target: AssetVersion | null, sorted: AssetVersion[]): string {
+function deleteDescription(target: AssetVersion | null, sorted: AssetVersion[], t: TranslateFn): string {
   if (!target) return ''
   const base = target.processing_status === 'failed'
-    ? `This moves v${target.version_number} to the trash, with its comments and approvals. A version that failed can be restored only while its upload is still in storage; if it is not, this cannot be undone. Its number is not used again.`
-    : `This moves v${target.version_number} to the trash, with its comments and approvals. It stays in this list, where you can restore it, until it is removed for good, at the end of the retention period or earlier by an admin. Its number is not used again.`
+    ? t('This moves v{{n}} to the trash, with its comments and approvals. A version that failed can be restored only while its upload is still in storage; if it is not, this cannot be undone. Its number is not used again.', { n: target.version_number })
+    : t('This moves v{{n}} to the trash, with its comments and approvals. It stays in this list, where you can restore it, until it is removed for good, at the end of the retention period or earlier by an admin. Its number is not used again.', { n: target.version_number })
   // Share links that show the latest follow the version set as current while
   // it is live, else the newest *ready* one: the one the server marks
   // `is_current`. The app's latest also counts a processing version
@@ -572,11 +587,21 @@ function deleteDescription(target: AssetVersion | null, sorted: AssetVersion[]):
   if (!nextShared) return base
   const nextLatest = newestFirst.find((v) => v.id !== target.id && isShowable(v))
   if (nextLatest?.id === nextShared.id) {
-    return `${base} v${nextShared.version_number} becomes the latest version, also on share links that show the latest.`
+    return t('{{base}} v{{next}} becomes the latest version, also on share links that show the latest.', {
+      base,
+      next: nextShared.version_number,
+    })
   }
   // A newer version is still processing. The app's latest is on it already,
   // unless the target is set as current and holds the app's latest too.
   return pinned && nextLatest
-    ? `${base} v${nextLatest.version_number} becomes the latest version, and share links that show the latest move to v${nextShared.version_number}.`
-    : `${base} Share links that show the latest version move to v${nextShared.version_number}.`
+    ? t('{{base}} v{{next}} becomes the latest version, and share links that show the latest move to v{{shared}}.', {
+        base,
+        next: nextLatest.version_number,
+        shared: nextShared.version_number,
+      })
+    : t('{{base}} Share links that show the latest version move to v{{shared}}.', {
+        base,
+        shared: nextShared.version_number,
+      })
 }

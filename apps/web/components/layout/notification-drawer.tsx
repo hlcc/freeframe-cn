@@ -16,6 +16,7 @@ import { useNotificationStore } from '@/stores/notification-store'
 import { formatRelativeTime } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import type { Notification, NotificationType } from '@/types'
+import { useT, type TranslateFn } from '@/i18n'
 
 const notificationIcons: Record<NotificationType, React.ElementType> = {
   mention: AtSign,
@@ -27,39 +28,61 @@ const notificationIcons: Record<NotificationType, React.ElementType> = {
 
 /** What an approval notification says for each verdict value in `detail`. */
 const VERDICT_PHRASES = new Map<string, string>([
-  ['approved', 'approved'],
-  ['changes_requested', 'asked for changes on'],
-  ['rejected', 'rejected'],
+  ['approved', '{{actor}} approved {{asset}}'],
+  ['changes_requested', '{{actor}} asked for changes on {{asset}}'],
+  ['rejected', '{{actor}} rejected {{asset}}'],
 ])
 
-function getNotificationText(n: Notification): { title: string; subtitle: string | null } {
-  const actor = n.actor_name ? (n.actor_is_guest ? `${n.actor_name} (guest)` : n.actor_name) : 'Someone'
-  const asset = n.asset_name || 'an asset'
+function getNotificationText(
+  t: TranslateFn,
+  n: Notification,
+): { title: string; subtitle: string | null } {
+  const actor = n.actor_name
+    ? n.actor_is_guest
+      ? t('{{name}} (guest)', { name: n.actor_name })
+      : n.actor_name
+    : t('Someone')
+  const asset = n.asset_name || t('an asset')
   switch (n.type) {
     case 'mention':
-      return { title: `${actor} mentioned you on ${asset}`, subtitle: n.comment_preview || null }
+      return {
+        title: t('{{actor}} mentioned you on {{asset}}', { actor, asset }),
+        subtitle: n.comment_preview || null,
+      }
     case 'comment':
-      return { title: `${actor} commented on ${asset}`, subtitle: n.comment_preview || null }
+      return {
+        title: t('{{actor}} commented on {{asset}}', { actor, asset }),
+        subtitle: n.comment_preview || null,
+      }
     case 'assignment':
-      return { title: `${actor} assigned you to ${asset}`, subtitle: null }
+      return {
+        title: t('{{actor}} assigned you to {{asset}}', { actor, asset }),
+        subtitle: null,
+      }
     case 'approval': {
       // A verdict stores its own actor, and the stored name already carries
       // "(guest)" for a guest, so the name is used as it is.
       const verdict = n.detail ? VERDICT_PHRASES.get(n.detail) : undefined
-      if (verdict) return { title: `${n.actor_name || 'Someone'} ${verdict} ${asset}`, subtitle: null }
-      return { title: `${actor} updated approval on ${asset}`, subtitle: null }
+      if (verdict) {
+        return {
+          title: t(verdict, { actor: n.actor_name || t('Someone'), asset }),
+          subtitle: null,
+        }
+      }
+      return { title: t('{{actor}} updated approval on {{asset}}', { actor, asset }), subtitle: null }
     }
     case 'due_soon':
-      return { title: `${asset} is due soon`, subtitle: null }
+      return { title: t('{{asset}} is due soon', { asset }), subtitle: null }
     default:
-      return { title: 'New notification', subtitle: null }
+      return { title: t('New notification'), subtitle: null }
   }
 }
 
 function NotificationItem({ notification, onClose }: { notification: Notification; onClose: () => void }) {
+  const t = useT()
   const { markAsRead } = useNotificationStore()
   const Icon = notificationIcons[notification.type]
-  const { title, subtitle } = getNotificationText(notification)
+  const { title, subtitle } = getNotificationText(t, notification)
 
   function handleClick() {
     if (!notification.read) markAsRead(notification.id)
@@ -98,7 +121,7 @@ function NotificationItem({ notification, onClose }: { notification: Notificatio
         {subtitle && (
           <p className="text-xs text-text-secondary line-clamp-2">{subtitle}</p>
         )}
-        <p className="text-2xs text-text-tertiary mt-0.5">{formatRelativeTime(notification.created_at)}</p>
+        <p className="text-2xs text-text-tertiary mt-0.5">{formatRelativeTime(notification.created_at, t)}</p>
       </div>
       {!notification.read && (
         <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-accent" />
@@ -116,6 +139,7 @@ interface NotificationDrawerProps {
 }
 
 export function NotificationDrawer({ open, onClose, railCollapsed }: NotificationDrawerProps) {
+  const t = useT()
   const { notifications, isLoading, fetchNotifications, markAllRead, unreadCount } =
     useNotificationStore()
   const [tab, setTab] = React.useState<'all' | 'unread'>('all')
@@ -150,13 +174,13 @@ export function NotificationDrawer({ open, onClose, railCollapsed }: Notificatio
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 h-12 border-b border-border shrink-0">
-          <span className="text-sm font-semibold text-text-primary">Notifications</span>
+          <span className="text-sm font-semibold text-text-primary">{t("Notifications")}</span>
           <div className="flex items-center gap-1">
             <Link
               href="/settings/notifications"
               onClick={onClose}
               className="flex items-center justify-center h-7 w-7 rounded-md text-text-tertiary hover:text-text-primary hover:bg-bg-hover transition-colors"
-              title="Notification settings"
+              title={t("Notification settings")}
             >
               <Settings className="h-4 w-4" />
             </Link>
@@ -179,7 +203,7 @@ export function NotificationDrawer({ open, onClose, railCollapsed }: Notificatio
                 tab === 'all' ? 'text-text-primary' : 'text-text-tertiary hover:text-text-secondary',
               )}
             >
-              All
+              {t("All")}
             </button>
             <button
               onClick={() => setTab('unread')}
@@ -188,7 +212,7 @@ export function NotificationDrawer({ open, onClose, railCollapsed }: Notificatio
                 tab === 'unread' ? 'text-text-primary' : 'text-text-tertiary hover:text-text-secondary',
               )}
             >
-              Unread
+              {t("Unread")}
             </button>
           </div>
           {unreadCount > 0 && (
@@ -196,7 +220,7 @@ export function NotificationDrawer({ open, onClose, railCollapsed }: Notificatio
               onClick={markAllRead}
               className="text-xs text-text-tertiary hover:text-text-primary transition-colors"
             >
-              Mark all as read
+              {t("Mark all as read")}
             </button>
           )}
         </div>
@@ -214,8 +238,8 @@ export function NotificationDrawer({ open, onClose, railCollapsed }: Notificatio
               <div className="h-14 w-14 rounded-full bg-bg-tertiary flex items-center justify-center mb-3">
                 <Bell className="h-7 w-7 text-text-tertiary" />
               </div>
-              <p className="text-sm font-medium text-text-primary">No Updates Yet</p>
-              <p className="text-xs text-text-tertiary mt-1">New activity on your account will show here.</p>
+              <p className="text-sm font-medium text-text-primary">{t("No Updates Yet")}</p>
+              <p className="text-xs text-text-tertiary mt-1">{t("New activity on your account will show here.")}</p>
             </div>
           ) : (
             <div className="p-1 space-y-0.5">

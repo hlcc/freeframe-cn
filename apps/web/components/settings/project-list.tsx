@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/shared/empty-state'
 import { Skeleton } from '@/components/shared/skeleton'
 import { ProjectPoster } from '@/components/projects/project-poster'
 import type { Project } from '@/types'
+import { useT } from '@/i18n'
 
 const ROW_CLASS =
   'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors'
@@ -26,6 +27,7 @@ const ROW_IDLE = 'text-text-secondary hover:bg-bg-hover/70 hover:text-text-prima
  * owner, `Admin` when only the instance Admin role gets it there.
  */
 export function ProjectChip({ role }: { role: string | null | undefined }) {
+  const t = useT()
   const isOwner = role === 'owner'
   return (
     <span
@@ -34,7 +36,7 @@ export function ProjectChip({ role }: { role: string | null | undefined }) {
         isOwner ? 'bg-accent/10 text-accent' : 'bg-bg-tertiary text-text-secondary',
       )}
     >
-      {isOwner ? 'Owner' : 'Admin'}
+      {isOwner ? t('Owner') : t('Admin')}
     </span>
   )
 }
@@ -74,6 +76,7 @@ export function useManageableProjects() {
  * non-member Admin writes an access row, so the Admin has to choose it.
  */
 export function SettingsProjectList({ selectedId }: { selectedId?: string }) {
+  const t = useT()
   const { user, isSuperAdmin, data, error, mutate, rows } = useManageableProjects()
   const headingId = React.useId()
   const [query, setQuery] = React.useState('')
@@ -104,9 +107,9 @@ export function SettingsProjectList({ selectedId }: { selectedId?: string }) {
     return (
       <div className="p-2">
         <div role="alert" className="space-y-3 px-3 py-4">
-          <p className="text-sm text-text-secondary">Projects could not be loaded.</p>
+          <p className="text-sm text-text-secondary">{t("Projects could not be loaded.")}</p>
           <Button variant="secondary" size="sm" onClick={() => void mutate()}>
-            Retry
+            {t("Retry")}
           </Button>
         </div>
       </div>
@@ -118,15 +121,15 @@ export function SettingsProjectList({ selectedId }: { selectedId?: string }) {
       <div className="flex flex-col gap-2 p-2">
         <Input
           type="search"
-          aria-label="Search projects"
-          placeholder="Search projects"
+          aria-label={t("Search projects")}
+          placeholder={t("Search projects")}
           icon={<Search className="h-4 w-4" />}
           className="h-9 text-[16px] [@media(hover:hover)]:text-sm"
           value=""
           readOnly
           disabled
         />
-        <div aria-label="Loading projects" className="space-y-0.5">
+        <div aria-label={t("Loading projects")} className="space-y-0.5">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-8 w-full" />
           ))}
@@ -139,7 +142,7 @@ export function SettingsProjectList({ selectedId }: { selectedId?: string }) {
     return (
       <EmptyState
         icon={FolderOpen}
-        title={isSuperAdmin ? 'No projects yet' : "You don't own any projects"}
+        title={t(isSuperAdmin ? 'No projects yet' : "You don't own any projects")}
       />
     )
   }
@@ -148,19 +151,19 @@ export function SettingsProjectList({ selectedId }: { selectedId?: string }) {
     <div className={cn('flex flex-col gap-2 p-2', clearBadge)}>
       <Input
         type="search"
-        aria-label="Search projects"
-        placeholder="Search projects"
+        aria-label={t("Search projects")}
+        placeholder={t("Search projects")}
         icon={<Search className="h-4 w-4" />}
         className="h-9 text-[16px] [@media(hover:hover)]:text-sm"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
       <p id={headingId} className="px-3 text-xs text-text-tertiary">
-        {isSuperAdmin ? 'All projects' : 'Your projects'} ({shown.length})
+        {t(isSuperAdmin ? 'All projects' : 'Your projects')} ({shown.length})
       </p>
       {shown.length === 0 ? (
         <p className="px-3 py-6 text-center text-xs text-text-tertiary">
-          No projects match &quot;{query.trim()}&quot;.
+          {t('No projects match "{{query}}".', { query: query.trim() })}
         </p>
       ) : (
         <ul aria-labelledby={headingId} className="space-y-0.5">

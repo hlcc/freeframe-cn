@@ -16,6 +16,7 @@ import {
 } from '@/lib/upload-readable'
 import { useUploadSpeedStore } from './upload-speed-store'
 import type { AssetResponse, AssetVersion } from '@/types'
+import { tNow } from '@/i18n'
 
 const CHUNK_SIZE = 10 * 1024 * 1024 // 10 MB
 const HISTORY_PAGE_SIZE = 20
@@ -142,7 +143,7 @@ function standingOfStoredRow(f: UploadFile, now: number): UploadFile {
   // resume asks the server for it -- and failing that row turned an upload
   // still running on another device into a dead "Failed" on the next load.
   if (!f.versionId || (f.status === 'uploading' && !f.uploadId)) {
-    return { ...f, status: 'failed', error: 'Upload interrupted' }
+    return { ...f, status: 'failed', error: tNow('Upload interrupted') }
   }
   const beating = f.heartbeatAt !== undefined && now - f.heartbeatAt < LIVE_WINDOW_MS
   const held = f.elsewhereUntil !== undefined && now < f.elsewhereUntil
@@ -613,7 +614,7 @@ function presignFailure(err: unknown): unknown {
     err.status === 403 || err.status === 404 || err.status === 409 ||
     (err.status === 401 && err.code === undefined)
   if (!refused) return err
-  return new UploadAccessGoneError(err.detail.trim() === '' ? ACCESS_GONE_MESSAGE : err.detail)
+  return new UploadAccessGoneError(err.detail.trim() === '' ? tNow(ACCESS_GONE_MESSAGE) : err.detail)
 }
 
 /** 408 Request Timeout and 429 Too Many Requests explicitly invite a later attempt. */
@@ -738,7 +739,7 @@ function putPart(
       signal.removeEventListener('abort', abort)
     }
     const giveUp = (why: string) => {
-      stalled = new PartStalledError(`Part ${partNumber} failed: ${why}`)
+      stalled = new PartStalledError(tNow('Part {{n}} failed: {{why}}', { n: partNumber, why }))
       xhr.abort()
       // `abort` fires synchronously on the hung request (measured in WebKit),
       // and `onabort` rejects with `stalled`. Rejecting here too keeps the
@@ -756,9 +757,9 @@ function putPart(
         const now = performance.now()
         const quiet = tabQuietFor(sentAt, now)
         if (now - sentAt >= PART_RESPONSE_WAIT_MS) {
-          giveUp(`not started in ${PART_RESPONSE_WAIT_MS / 60_000} min`)
+          giveUp(tNow('not started in {{min}} min', { min: PART_RESPONSE_WAIT_MS / 60_000 }))
         } else if (quiet >= PART_STALL_MS) {
-          giveUp(`no progress for ${PART_STALL_MS / 1000} s`)
+          giveUp(tNow('no progress for {{sec}} s', { sec: PART_STALL_MS / 1000 }))
         } else {
           armBeforeStart(Math.min(PART_STALL_MS - quiet, sentAt + PART_RESPONSE_WAIT_MS - now))
         }
@@ -773,8 +774,8 @@ function putPart(
       watchdog = setTimeout(
         () => giveUp(
           done
-            ? `no answer ${PART_RESPONSE_WAIT_MS / 60_000} min after its last byte`
-            : `no progress for ${PART_STALL_MS / 1000} s`,
+            ? tNow('no answer {{min}} min after its last byte', { min: PART_RESPONSE_WAIT_MS / 60_000 })
+            : tNow('no progress for {{sec}} s', { sec: PART_STALL_MS / 1000 }),
         ),
         done ? PART_RESPONSE_WAIT_MS : PART_STALL_MS,
       )
@@ -793,13 +794,15 @@ function putPart(
         resolve(etagOf(xhr))
         return
       }
-      const error: PartUploadError = new Error(`Part ${partNumber} failed: ${xhr.statusText}`)
+      const error: PartUploadError = new Error(
+        tNow('Part {{n}} failed: {{why}}', { n: partNumber, why: xhr.statusText }),
+      )
       error.permanent = isPermanentStatus(xhr.status)
       reject(error)
     }
     xhr.onerror = () => {
       settle()
-      reject(new TypeError(`Part ${partNumber} failed: network error`))
+      reject(new TypeError(tNow('Part {{n}} failed: network error', { n: partNumber })))
     }
     // No timeout is set, as fetch had none: a 10 MB part on a slow uplink can
     // take minutes and must not be cut off, and `timeout` bounds the whole
@@ -809,7 +812,7 @@ function putPart(
     // fires neither load nor error.
     xhr.ontimeout = () => {
       settle()
-      reject(new TypeError(`Part ${partNumber} failed: timed out`))
+      reject(new TypeError(tNow('Part {{n}} failed: timed out', { n: partNumber })))
     }
     // Not every abort is a cancel. A browser aborts an in-flight XHR on its
     // own, on window.stop() or when Stop or Esc cancels a pending navigation,
@@ -824,7 +827,7 @@ function putPart(
       reject(
         signal.aborted
           ? new DOMException(`Part ${partNumber} cancelled`, 'AbortError')
-          : stalled ?? new TypeError(`Part ${partNumber} failed: aborted`),
+          : stalled ?? new TypeError(tNow('Part {{n}} failed: aborted', { n: partNumber })),
       )
     }
 
@@ -2005,7 +2008,7 @@ function reportDiscardFailure(
   err: unknown,
 ): string {
   // Never empty: the confirm dialog takes an empty answer for success.
-  const message = (err instanceof Error && err.message) || 'Discard failed'
+  const message = (err instanceof Error && err.message) || tNow('Discard failed')
   set((s) => ({
     files: s.files.map((f) => (f.id === fileId ? { ...f, error: message, discardFailed: true as const } : f)),
     versionsRevision: s.versionsRevision + 1,
@@ -2136,8 +2139,8 @@ let sessionEndedHere = false
 
 /** Why a row could not start as its owner: someone else is signed in, or nobody is. */
 function accountMessage(now: string | null): string {
-  if (now !== null) return ACCOUNT_SWITCHED_MESSAGE
-  return sessionEndedHere ? SESSION_ENDED_MESSAGE : SIGNED_OUT_MESSAGE
+  if (now !== null) return tNow(ACCOUNT_SWITCHED_MESSAGE)
+  return sessionEndedHere ? tNow(SESSION_ENDED_MESSAGE) : tNow(SIGNED_OUT_MESSAGE)
 }
 
 /** A new row that cannot start because its owner is no longer signed in. */
@@ -2567,7 +2570,7 @@ function refusalMessage(outcome: InitiateOutcome, err: unknown): string {
       : err instanceof ApiError
         ? err.detail
         : ''
-  return said.trim() === '' ? REFUSED_MESSAGE : said
+  return said.trim() === '' ? tNow(REFUSED_MESSAGE) : said
 }
 
 /**
@@ -2638,7 +2641,7 @@ function readFailureMessage(err: unknown): string {
   // Not `instanceof Error`: a `DOMException` need not be one in every realm.
   const message = typeof err === 'object' && err !== null ? (err as { message?: unknown }).message : undefined
   const said = typeof message === 'string' ? message.trim() : ''
-  return said === '' ? FILE_READ_FAILED_MESSAGE : said
+  return said === '' ? tNow(FILE_READ_FAILED_MESSAGE) : said
 }
 
 /**
@@ -2812,7 +2815,7 @@ async function runNew(id: string, runner: Runner, runKey: string): Promise<void>
         } catch (err) {
           patchRow(id, {
             assetName: sentName,
-            renameError: err instanceof Error ? err.message : 'Rename failed',
+            renameError: err instanceof Error ? err.message : tNow('Rename failed'),
           })
         }
       }
@@ -2890,7 +2893,7 @@ async function runNew(id: string, runner: Runner, runKey: string): Promise<void>
         // An account change is no failure of the upload's, so says nothing.
         patchRow(id, {
           status: upload_id && version_id && !(err instanceof UploadAccessGoneError) ? 'interrupted' : 'failed',
-          error: isAccountChange(err) ? undefined : err instanceof Error ? err.message : 'Upload failed',
+          error: isAccountChange(err) ? undefined : err instanceof Error ? err.message : tNow('Upload failed'),
         })
         // Only after a completion was attempted can the object be whole with
         // the version still `uploading`, and only then is it worth a request
@@ -3106,10 +3109,10 @@ async function runResume(id: string, runner: Runner, runKey: string): Promise<vo
       // picked -- the one thing they already know -- used up the whole line
       // before reaching the part that says what to do about it.
       if (file.name !== info.original_filename) {
-        throw new Error(`Please select ${info.original_filename}`)
+        throw new Error(tNow('Please select {{name}}', { name: info.original_filename }))
       }
       if (file.size !== info.file_size_bytes) {
-        throw new Error('File does not match original')
+        throw new Error(tNow('File does not match original'))
       }
       // The bytes are needed only now: after `/parts` has said so, and not for
       // an `assembled` upload, which the picked file may be unreadable for and
@@ -3206,7 +3209,7 @@ async function runResume(id: string, runner: Runner, runKey: string): Promise<vo
           status: isFinalRefusal(err) || err instanceof UploadAccessGoneError ? 'failed' : 'interrupted',
           resuming: undefined,
           progress: 0,
-          error: isAccountChange(err) ? undefined : err instanceof Error ? err.message : 'Upload failed',
+          error: isAccountChange(err) ? undefined : err instanceof Error ? err.message : tNow('Upload failed'),
         })
       }
     }
@@ -3441,7 +3444,7 @@ const storeCreator: StateCreator<UploadStore, [['zustand/persist', unknown]]> = 
             ? { ...f, status: 'elsewhere' as const, elsewhereUntil: liveUntil(info.last_activity_at) }
             : f)),
         }))
-        return ELSEWHERE_MESSAGE
+        return tNow(ELSEWHERE_MESSAGE)
       }
 
       try {
@@ -3643,7 +3646,7 @@ const storeCreator: StateCreator<UploadStore, [['zustand/persist', unknown]]> = 
       await api.patch(`/assets/${row.assetId}`, { name: trimmed }, { pinSubject: row.ownerId })
     } catch (err) {
       applyName(previous)
-      return err instanceof Error ? err.message : 'Rename failed'
+      return err instanceof Error ? err.message : tNow('Rename failed')
     }
 
     // The panel is mounted in the dashboard layout, so it has no handle on the
@@ -3816,7 +3819,7 @@ const storeCreator: StateCreator<UploadStore, [['zustand/persist', unknown]]> = 
           // Failed is neither polled nor counted as active, so this is what
           // takes the row off the timer; the panel still offers Dismiss on it.
           if (answer === 'gone') {
-            return { ...f, status: 'failed' as const, error: ASSET_GONE_MESSAGE }
+            return { ...f, status: 'failed' as const, error: tNow(ASSET_GONE_MESSAGE) }
           }
           const asset = answer
           if (!asset?.latest_version) return f

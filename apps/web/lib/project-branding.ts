@@ -1,5 +1,6 @@
 import { api } from '@/lib/api'
 import { prepareLogo } from '@/lib/avatar-image'
+import { tNow } from '@/i18n'
 
 /** `project_brandings.custom_footer` is 500 characters; the API refuses more. */
 export const CUSTOM_FOOTER_MAX = 500
@@ -45,6 +46,6 @@ export async function uploadProjectLogo(projectId: string, file: File): Promise<
     body: blob,
     headers: { 'Content-Type': 'image/webp' },
   })
-  if (!res.ok) throw new Error('The logo could not be uploaded')
+  if (!res.ok) throw new Error(tNow('The logo could not be uploaded'))
   return key
 }

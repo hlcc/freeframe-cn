@@ -7,6 +7,7 @@ import { cn, formatTimecode } from '@/lib/utils'
 import { frameStep, markerPosition, type SideTiming } from '@/lib/compare-time'
 import { getAvatarColor } from '@/components/review/progress-bar'
 import { Avatar } from '@/components/shared/avatar'
+import { useT } from '@/i18n'
 
 export interface ScrubberMarker {
   id: string
@@ -63,6 +64,7 @@ function ScrubberCommentMarker({
   onLeave: () => void
   onClick: () => void
 }) {
+  const t = useT()
   const markerRef = React.useRef<HTMLButtonElement>(null)
   const [tooltipPos, setTooltipPos] = React.useState<{ left: number; top: number } | null>(null)
   const color = getAvatarColor(marker.authorName)
@@ -91,7 +93,7 @@ function ScrubberCommentMarker({
       ref={markerRef}
       type="button"
       data-testid={`marker-${side}-${marker.id}`}
-      aria-label={`Comment by ${marker.authorName} at ${formatTimecode(marker.tc, fps ?? 24)}`}
+      aria-label={t('Comment by {{name}} at {{timecode}}', { name: marker.authorName, timecode: formatTimecode(marker.tc, fps ?? 24) })}
       className={cn(
         'absolute -translate-x-1/2 cursor-pointer pointer-events-auto rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
         side === 'a' ? 'top-0' : 'bottom-0',
@@ -178,6 +180,7 @@ function OffsetStepper({ side, label, offset, fps, onOffsetChange }: {
 }
 
 export function CompareScrubber(props: CompareScrubberProps) {
+  const tr = useT()
   const { t, total, isPlaying, fps, onToggle, onSeek, onStepFrame, markersA, markersB, timingA, timingB, onMarkerClick, onOffsetChange, labelA, labelB, onResetOffsets } = props
   const trackRef = React.useRef<HTMLDivElement>(null)
   const activePointerIdRef = React.useRef<number | null>(null)
@@ -248,8 +251,8 @@ export function CompareScrubber(props: CompareScrubberProps) {
           <button
             type="button"
             onClick={() => onStepFrame(-1)}
-            aria-label="Previous frame"
-            title="Previous frame (Left arrow)"
+            aria-label={tr("Previous frame")}
+            title={tr("Previous frame (Left arrow)")}
             className="flex h-8 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-bg-hover hover:text-text-primary"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -258,7 +261,7 @@ export function CompareScrubber(props: CompareScrubberProps) {
         <button
           type="button"
           onClick={onToggle}
-          aria-label={isPlaying ? 'Pause' : 'Play'}
+          aria-label={isPlaying ? tr('Pause') : tr('Play')}
           className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary hover:bg-bg-hover hover:text-text-primary"
         >
           {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
@@ -267,8 +270,8 @@ export function CompareScrubber(props: CompareScrubberProps) {
           <button
             type="button"
             onClick={() => onStepFrame(1)}
-            aria-label="Next frame"
-            title="Next frame (Right arrow)"
+            aria-label={tr("Next frame")}
+            title={tr("Next frame (Right arrow)")}
             className="flex h-8 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-bg-hover hover:text-text-primary"
           >
             <ChevronRight className="h-4 w-4" />
@@ -350,12 +353,12 @@ export function CompareScrubber(props: CompareScrubberProps) {
           data-testid="offset-reset"
           onClick={onResetOffsets}
           disabled={timingA.offset === 0 && timingB.offset === 0}
-          title="Reset offsets — re-sync both sides"
-          aria-label="Reset offsets"
+          title={tr("Reset offsets — re-sync both sides")}
+          aria-label={tr("Reset offsets")}
           className="flex items-center gap-1 rounded border border-border px-1.5 py-1 text-[10px] text-text-tertiary hover:bg-bg-hover disabled:cursor-not-allowed disabled:opacity-30"
         >
           <RotateCcw className="h-3 w-3" />
-          Sync
+          {tr("Sync")}
         </button>
       </div>
     </div>

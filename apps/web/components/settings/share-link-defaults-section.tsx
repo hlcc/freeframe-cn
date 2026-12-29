@@ -14,6 +14,7 @@ import {
 } from "@/lib/share-link-defaults";
 import { permissionForApprovals, permissionForComments, togglesFrom } from "@/lib/share-permission";
 import type { InstanceSettings, ShareLinkAppearance, ShareLinkDefaults } from "@/types";
+import { useT } from '@/i18n'
 
 // The bounds the API enforces on a default expiry (ShareLinkDefaults).
 const MIN_EXPIRY_DAYS = 1;
@@ -34,6 +35,7 @@ const MAX_EXPIRY_DAYS = 3650;
  * is applied, so a slower earlier answer cannot put an old value back.
  */
 export function ShareLinkDefaultsSection() {
+  const t = useT()
   const { data } = useSWR<InstanceSettings>("/instance/settings", () =>
     api.get<InstanceSettings>("/instance/settings"),
   );
@@ -72,7 +74,7 @@ export function ShareLinkDefaultsSection() {
       flashSaved();
     } catch (err: unknown) {
       if (request !== latest.current) return;
-      setError(err instanceof Error ? err.message : "Failed to save");
+      setError(err instanceof Error ? err.message : t("Failed to save"));
     } finally {
       if (request === latest.current) setPending(null);
     }
@@ -96,7 +98,12 @@ export function ShareLinkDefaultsSection() {
     }
     const days = Number(text);
     if (!Number.isInteger(days) || days < MIN_EXPIRY_DAYS || days > MAX_EXPIRY_DAYS) {
-      setError(`Expiry must be a whole number of days from ${MIN_EXPIRY_DAYS} to ${MAX_EXPIRY_DAYS}, or empty for none.`);
+      setError(
+        t("Expiry must be a whole number of days from {{min}} to {{max}}, or empty for none.", {
+          min: MIN_EXPIRY_DAYS,
+          max: MAX_EXPIRY_DAYS,
+        }),
+      );
       return;
     }
     if (days !== savedExpiry) change({ expires_in_days: days });
@@ -109,36 +116,34 @@ export function ShareLinkDefaultsSection() {
     <section className="space-y-4" aria-labelledby="share-link-defaults-heading">
       <div className="flex items-center justify-between">
         <h3 id="share-link-defaults-heading" className="text-sm font-semibold text-text-primary">
-          Share link defaults
+          {t("Share link defaults")}
         </h3>
         {savedFlag && <SavedMark />}
       </div>
       <p className="text-xs text-text-tertiary">
-        What a new share link starts on. Anyone creating a link can still change any of it for
-        that link. Changes here apply to links created from now on; existing links keep their
-        settings.
+        {t("What a new share link starts on. Anyone creating a link can still change any of it for that link. Changes here apply to links created from now on; existing links keep their settings.")}
       </p>
 
       <fieldset disabled={disabled} className="space-y-3 disabled:opacity-50">
         <ToggleRow
-          label="Comments"
+          label={t("Comments")}
           checked={toggles.comments}
           onCheckedChange={(on) => change({ permission: permissionForComments(on) })}
         />
         <ToggleRow
-          label="Approvals"
+          label={t("Approvals")}
           checked={toggles.approvals}
           onCheckedChange={(on) => change({ permission: permissionForApprovals(on) })}
         />
         <ToggleRow
-          label="Downloads"
+          label={t("Downloads")}
           checked={shown.allow_download}
           onCheckedChange={(on) => change({ allow_download: on })}
         />
 
         <div className="flex items-center justify-between gap-3">
           <label htmlFor="share-default-expiry" className="text-sm text-text-secondary">
-            Expires after (days)
+            {t("Expires after (days)")}
           </label>
           <Input
             id="share-default-expiry"
@@ -146,7 +151,7 @@ export function ShareLinkDefaultsSection() {
             inputMode="numeric"
             min={MIN_EXPIRY_DAYS}
             max={MAX_EXPIRY_DAYS}
-            placeholder="Never"
+            placeholder={t("Never")}
             value={expiryText}
             onChange={(e) => setExpiryText(e.target.value)}
             onBlur={commitExpiry}
@@ -177,7 +182,7 @@ export function ShareLinkDefaultsSection() {
         onClick={() => void save(null)}
         className="self-start rounded text-xs font-medium text-text-secondary transition-colors hover:text-text-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-border-focus disabled:cursor-not-allowed disabled:opacity-50"
       >
-        Reset to built-in defaults
+        {t("Reset to built-in defaults")}
       </button>
     </section>
   );

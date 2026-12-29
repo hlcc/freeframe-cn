@@ -44,6 +44,7 @@ import type {
   FolderShareSubfolder,
   ShareBranding,
 } from '@/types'
+import { useT } from '@/i18n'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -164,6 +165,7 @@ interface SubfolderCardProps {
 }
 
 function SubfolderCard({ subfolder, onClick }: SubfolderCardProps) {
+  const t = useT()
   const thumbs = subfolder.thumbnail_urls ?? []
 
   return (
@@ -212,7 +214,7 @@ function SubfolderCard({ subfolder, onClick }: SubfolderCardProps) {
       <div className="px-3 py-2.5">
         <p className="text-sm font-medium text-text-primary truncate">{subfolder.name}</p>
         <p className="text-xs text-text-tertiary mt-0.5">
-          {subfolder.item_count} {subfolder.item_count === 1 ? 'Item' : 'Items'}
+          {subfolder.item_count === 1 ? t('1 item') : t('{{count}} items', { count: subfolder.item_count })}
         </p>
       </div>
     </button>
@@ -251,6 +253,7 @@ interface AssetGridCardProps {
 }
 
 function AssetGridCard({ asset, allowDownload, token, shareSession, isSelected, onSelect, onOpen, aspectClass = 'aspect-[16/10]', thumbnailScale = 'fill', showCardInfo = true }: AssetGridCardProps) {
+  const t = useT()
   const [imgError, setImgError] = React.useState(false)
 
   return (
@@ -301,7 +304,7 @@ function AssetGridCard({ asset, allowDownload, token, shareSession, isSelected, 
             <button
               className="absolute top-2 right-2 flex items-center justify-center h-6 w-6 rounded-md bg-bg-primary/70 [@media(hover:hover)]:hover:bg-bg-primary/90 text-text-primary backdrop-blur-sm opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 data-[state=open]:opacity-100 transition-opacity"
               onClick={(e) => e.stopPropagation()}
-              title="Download"
+              title={t("Download")}
             >
               <Download className="h-3 w-3" />
             </button>
@@ -341,7 +344,7 @@ function SectionHeader({ label, count, totalSize, expanded, onToggle }: SectionH
         className={cn('h-4 w-4 shrink-0 transition-transform text-text-tertiary', !expanded && '-rotate-90')}
       />
       <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-        {count} {label}
+        {label}
       </span>
       {totalSize && (
         <span className="text-xs text-text-tertiary">&middot; {totalSize}</span>
@@ -374,6 +377,7 @@ export interface GuestComment {
 }
 
 function RightPanel({ selectedAsset, token, permission, allowDownload, onOpenAsset }: RightPanelProps) {
+  const t = useT()
   const [comments, setComments] = React.useState<GuestComment[]>([])
   const [loadingComments, setLoadingComments] = React.useState(false)
   const [commentRefresh, setCommentRefresh] = React.useState(0)
@@ -400,7 +404,7 @@ function RightPanel({ selectedAsset, token, permission, allowDownload, onOpenAss
         <div className="h-14 w-14 rounded-full bg-bg-tertiary flex items-center justify-center mb-3">
           <MessageSquare className="h-7 w-7 text-text-tertiary" />
         </div>
-        <p className="text-sm font-medium text-text-primary">Select an asset to view comments</p>
+        <p className="text-sm font-medium text-text-primary">{t("Select an asset to view comments")}</p>
       </div>
     )
   }
@@ -416,7 +420,7 @@ function RightPanel({ selectedAsset, token, permission, allowDownload, onOpenAss
       <div className="flex-1 overflow-y-auto">
         <div className="px-4 py-3 border-b border-border flex items-center justify-between">
           <h4 className="text-xs font-semibold text-text-tertiary uppercase tracking-wider">
-            Comments ({comments.length})
+            {t("Comments (")}{comments.length})
           </h4>
         </div>
         <ShareCommentList comments={comments} loading={loadingComments} canComment={canComment} />
@@ -449,6 +453,7 @@ interface ShareCommentListProps {
 
 /** Exported for tests. */
 export function ShareCommentList({ comments, loading, canComment, onReply }: ShareCommentListProps) {
+  const t = useT()
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -461,8 +466,8 @@ export function ShareCommentList({ comments, loading, canComment, onReply }: Sha
     return (
       <div className="flex flex-col items-center justify-center py-12 px-6 text-center">
         <MessageSquare className="h-8 w-8 text-text-tertiary mb-2" />
-        <p className="text-sm font-medium text-text-primary">No comments yet</p>
-        {canComment && <p className="text-xs text-text-tertiary mt-1">Be the first to leave feedback</p>}
+        <p className="text-sm font-medium text-text-primary">{t("No comments yet")}</p>
+        {canComment && <p className="text-xs text-text-tertiary mt-1">{t("Be the first to leave feedback")}</p>}
       </div>
     )
   }
@@ -470,7 +475,7 @@ export function ShareCommentList({ comments, loading, canComment, onReply }: Sha
   return (
     <div className="px-4 py-3 space-y-1">
       {comments.map((comment, i) => {
-        const name = comment.author?.name || comment.guest_author?.name || comment.guest_name || comment.author_name || 'User'
+        const name = comment.author?.name || comment.guest_author?.name || comment.guest_name || comment.author_name || t('User')
         const color = getAvatarColor(name)
         return (
           <div key={comment.id} className="py-3 border-b border-border last:border-0">
@@ -496,7 +501,7 @@ export function ShareCommentList({ comments, loading, canComment, onReply }: Sha
                 )}
                 {canComment && onReply && (
                   <button onClick={() => onReply(comment.id)} className="block mt-1.5 text-xs text-text-tertiary hover:text-text-primary transition-colors">
-                    Reply
+                    {t("Reply")}
                   </button>
                 )}
               </div>
@@ -506,7 +511,7 @@ export function ShareCommentList({ comments, loading, canComment, onReply }: Sha
             {comment.replies && comment.replies.length > 0 && (
               <div className="ml-11 mt-2 space-y-2 border-l-2 border-border pl-3">
                 {comment.replies.map((r) => {
-                  const rName = r.author?.name || r.guest_author?.name || r.guest_name || r.author_name || 'User'
+                  const rName = r.author?.name || r.guest_author?.name || r.guest_name || r.author_name || t('User')
                   const rColor = getAvatarColor(rName)
                   return (
                     <div key={r.id} className="flex items-start gap-2.5 py-1">
@@ -623,6 +628,7 @@ export function FolderShareViewer({
   branding,
   onAssetClick,
 }: FolderShareViewerProps) {
+  const t = useT()
   // Build share_session query param for all API calls
   const sessionParam = shareSession ? `&share_session=${encodeURIComponent(shareSession)}` : ''
   const [currentSubfolderId, setCurrentSubfolderId] = React.useState<string | null>(null)
@@ -710,7 +716,7 @@ export function FolderShareViewer({
       `${API_URL}/share/${token}/assets?${currentSubfolderId ? `folder_id=${currentSubfolderId}&` : ''}page=1&per_page=${perPage}${sessionParam}`,
     )
       .then((r) => {
-        if (!r.ok) throw new Error('Failed to load assets')
+        if (!r.ok) throw new Error(t('Failed to load assets'))
         return r.json() as Promise<FolderShareAssetsResponse>
       })
       .then((data) => {
@@ -721,14 +727,14 @@ export function FolderShareViewer({
         setPage(1)
       })
       .catch(() => {
-        if (!cancelled) setError('Failed to load contents')
+        if (!cancelled) setError(t('Failed to load contents'))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
 
     return () => { cancelled = true }
-  }, [token, currentSubfolderId])
+  }, [token, currentSubfolderId, t])
 
   async function loadMore() {
     const nextPage = page + 1
@@ -737,7 +743,7 @@ export function FolderShareViewer({
       const r = await fetch(
         `${API_URL}/share/${token}/assets?${currentSubfolderId ? `folder_id=${currentSubfolderId}&` : ''}page=${nextPage}&per_page=${perPage}${sessionParam}`,
       )
-      if (!r.ok) throw new Error('Failed to load more')
+      if (!r.ok) throw new Error(t('Failed to load more'))
       const data = (await r.json()) as FolderShareAssetsResponse
       setAssets((prev) => [...prev, ...(data.assets ?? [])])
       setPage(nextPage)
@@ -790,10 +796,14 @@ export function FolderShareViewer({
   // Summary text
   const summaryParts: string[] = []
   if (subfolders.length > 0) {
-    summaryParts.push(`${subfolders.length} Folder${subfolders.length === 1 ? '' : 's'}`)
+    summaryParts.push(
+      subfolders.length === 1 ? t('1 Folder') : t('{{count}} Folders', { count: subfolders.length }),
+    )
   }
   if (assets.length > 0) {
-    summaryParts.push(`${assets.length} Asset${assets.length === 1 ? '' : 's'}`)
+    summaryParts.push(
+      assets.length === 1 ? t('1 Asset') : t('{{count}} Assets', { count: assets.length }),
+    )
   }
   const summaryText = summaryParts.join(', ')
 
@@ -854,7 +864,7 @@ export function FolderShareViewer({
                     }}
                     className="flex items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-bg-tertiary cursor-pointer outline-none transition-colors"
                   >
-                    Back to Dashboard
+                    {t("Back to Dashboard")}
                   </DropdownMenu.Item>
                   <DropdownMenu.Item
                     onSelect={() => {
@@ -862,7 +872,7 @@ export function FolderShareViewer({
                     }}
                     className="flex items-center gap-2 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 cursor-pointer outline-none transition-colors"
                   >
-                    Log out
+                    {t("Log out")}
                   </DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
@@ -884,13 +894,13 @@ export function FolderShareViewer({
               onClick={() => handleDownloadAll(token, currentSubfolderId ?? null, shareSession)}
             >
               <Download className="h-3 w-3" />
-              Download All
+              {t("Download All")}
             </button>
           )}
           <button
             onClick={() => setPanelOpen((v) => !v)}
             className="flex items-center justify-center h-7 w-7 rounded-md text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
-            title={panelOpen ? 'Hide panel' : 'Show panel'}
+            title={panelOpen ? t('Hide panel') : t('Show panel')}
           >
             {panelOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
           </button>
@@ -906,8 +916,8 @@ export function FolderShareViewer({
             <h1 className="text-lg font-bold text-text-primary leading-tight">{title || folderName}</h1>
             {!loading && (
               <p className="mt-0.5 text-sm text-text-tertiary">
-                {createdByName && <>Created by {createdByName} &middot; </>}
-                {summaryText || 'Empty folder'}
+                {createdByName && <>{t("Created by")} {createdByName} &middot; </>}
+                {summaryText || t("Empty folder")}
               </p>
             )}
 
@@ -921,7 +931,7 @@ export function FolderShareViewer({
                   )}
                   onClick={() => navigateToBreadcrumb(-1)}
                 >
-                  Root
+                  {t("Root")}
                 </button>
                 {breadcrumbs.map((crumb, i) => (
                   <React.Fragment key={crumb.id}>
@@ -949,7 +959,7 @@ export function FolderShareViewer({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search assets…"
+                  placeholder={t("Search assets…")}
                   className="h-8 w-52 pl-8 pr-3 rounded-md text-[16px] [@media(hover:hover)]:text-sm border bg-bg-tertiary border-border text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-border-focus"
                 />
               </div>
@@ -970,7 +980,7 @@ export function FolderShareViewer({
               <div className="flex flex-col items-center justify-center py-24 gap-3">
                 <Folder className="h-12 w-12 text-text-tertiary" />
                 <p className="text-sm text-text-tertiary">
-                  {searchQuery.trim() ? 'No results found' : 'This folder is empty'}
+                  {searchQuery.trim() ? t('No results found') : t('This folder is empty')}
                 </p>
               </div>
             ) : (
@@ -979,7 +989,7 @@ export function FolderShareViewer({
                 {filteredSubfolders.length > 0 && (
                   <section className="mb-6">
                     <SectionHeader
-                      label={filteredSubfolders.length === 1 ? 'Folder' : 'Folders'}
+                      label={filteredSubfolders.length === 1 ? t('1 Folder') : t('{{count}} Folders', { count: filteredSubfolders.length })}
                       count={filteredSubfolders.length}
                       totalSize={totalFolderSize}
                       expanded={foldersExpanded}
@@ -1003,7 +1013,7 @@ export function FolderShareViewer({
                 {filteredAssets.length > 0 && (
                   <section>
                     <SectionHeader
-                      label={filteredAssets.length === 1 ? 'Asset' : 'Assets'}
+                      label={filteredAssets.length === 1 ? t('1 Asset') : t('{{count}} Assets', { count: filteredAssets.length })}
                       count={filteredAssets.length}
                       totalSize={totalAssetSize}
                       expanded={assetsExpanded}
@@ -1035,9 +1045,9 @@ export function FolderShareViewer({
                             {/* Column headers */}
                             <div className="flex items-center gap-4 px-1 py-2 border-b border-border bg-bg-secondary/50 text-[10px] text-text-tertiary font-medium uppercase tracking-wider">
                               <div className="h-14 w-14 shrink-0" />
-                              <div className="flex-1 min-w-0">Name</div>
-                              <div className="hidden sm:block w-24 text-right shrink-0">Size</div>
-                              <div className="hidden sm:block w-28 shrink-0">Date</div>
+                              <div className="flex-1 min-w-0">{t("Name")}</div>
+                              <div className="hidden sm:block w-24 text-right shrink-0">{t("Size")}</div>
+                              <div className="hidden sm:block w-28 shrink-0">{t("Date")}</div>
                               {allowDownload && <div className="w-7 shrink-0" />}
                             </div>
                             {filteredAssets.map((asset, i) => {
@@ -1079,7 +1089,7 @@ export function FolderShareViewer({
                                       <button
                                         className="w-7 shrink-0 flex items-center justify-center h-7 rounded text-text-tertiary opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:hover:text-text-primary data-[state=open]:opacity-100 transition-all"
                                         onClick={(e) => e.stopPropagation()}
-                                        title="Download"
+                                        title={t("Download")}
                                       >
                                         <Download className="h-4 w-4" />
                                       </button>
@@ -1100,7 +1110,7 @@ export function FolderShareViewer({
                               className="flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium border border-border text-text-primary hover:bg-bg-tertiary hover:border-border-focus disabled:opacity-50 transition-colors"
                             >
                               {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}
-                              {loadingMore ? 'Loading…' : 'Load more'}
+                              {loadingMore ? t('Loading…') : t('Load more')}
                             </button>
                           </div>
                         )}
@@ -1122,7 +1132,9 @@ export function FolderShareViewer({
               )}
               {!loading && (
                 <p className="text-xs tabular-nums text-text-tertiary">
-                  {assets.length + subfolders.length} item{assets.length + subfolders.length === 1 ? '' : 's'}
+                  {assets.length + subfolders.length === 1
+                    ? t('1 item')
+                    : t('{{count}} items', { count: assets.length + subfolders.length })}
                 </p>
               )}
             </div>

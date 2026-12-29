@@ -1,4 +1,5 @@
 import { ApiError } from '@/lib/api'
+import { tNow } from '@/i18n'
 
 /**
  * What a failed initiate request means for the queue.
@@ -63,7 +64,7 @@ export function classifyInitiateError(err: unknown): InitiateOutcome {
     case 'storage_error':
       return {
         kind: 'storage_misconfigured',
-        message: err.detail.trim() === '' ? STORAGE_REFUSED_MESSAGE : err.detail,
+        message: err.detail.trim() === '' ? tNow(STORAGE_REFUSED_MESSAGE) : err.detail,
       }
     case 'storage_unavailable':
       return holdOutcome('storage', err.retryAfter)

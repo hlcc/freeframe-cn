@@ -3,6 +3,7 @@
 import { FolderOpen } from 'lucide-react'
 import { EmptyState } from '@/components/shared/empty-state'
 import { useManageableProjects } from '@/components/settings/project-list'
+import { useT } from '@/i18n'
 
 /**
  * `/settings/projects`: the list is the rail, so the page only prompts. On a
@@ -12,7 +13,8 @@ import { useManageableProjects } from '@/components/settings/project-list'
  * rather than add a second message.
  */
 export default function SettingsProjectsPage() {
+  const t = useT()
   const { rows } = useManageableProjects()
   if (rows.length === 0) return null
-  return <EmptyState icon={FolderOpen} title="Select a project" className="h-full" />
+  return <EmptyState icon={FolderOpen} title={t("Select a project")} className="h-full" />
 }

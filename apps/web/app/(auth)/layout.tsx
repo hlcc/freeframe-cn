@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { AuthBrandingHeader } from "@/components/auth/auth-branding-header"
+import { AuthFooter } from "@/components/auth/auth-footer"
 import { getServerBranding } from "@/lib/branding-server"
 
 // A static "FreeFrame — Auth" here overrode the root layout's title, so the
@@ -32,9 +33,7 @@ export default function AuthLayout({
       </div>
 
       {/* Footer */}
-      <p className="relative mt-8 text-2xs text-text-tertiary">
-        Collaborative media review &amp; approval
-      </p>
+      <AuthFooter />
     </div>
   )
 }

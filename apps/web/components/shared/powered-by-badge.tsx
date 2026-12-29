@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useBranding } from '@/components/shared/branding-provider'
 import { cn } from '@/lib/utils'
 import { ThemedDefaultLogo } from '@/components/shared/themed-default-logo'
+import { useT } from '@/i18n'
 
 interface PoweredByBadgeProps {
   className?: string
@@ -18,6 +19,7 @@ export function PoweredByBadge({
   showOrgName,
   showIcon = true,
 }: PoweredByBadgeProps) {
+  const t = useT()
   const { poweredByFreeframe, orgName } = useBranding()
 
   if (!poweredByFreeframe) return null
@@ -36,7 +38,7 @@ export function PoweredByBadge({
         />
       )}
       <span>
-        Powered by {showOrgName ? orgName || 'FreeFrame' : 'FreeFrame'}
+        {t("Powered by")} {showOrgName ? orgName || 'FreeFrame' : 'FreeFrame'}
       </span>
     </>
   )
@@ -53,7 +55,7 @@ export function PoweredByBadge({
       href={FREEFRAME_REPO_URL}
       target="_blank"
       rel="noopener noreferrer"
-      title="FreeFrame on GitHub"
+      title={t("FreeFrame on GitHub")}
       className={cn(classes, 'transition-colors hover:text-text-secondary')}
     >
       {content}

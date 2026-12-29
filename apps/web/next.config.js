@@ -10,6 +10,9 @@ const nextConfig = {
   basePath,
   output: 'standalone',
   poweredByHeader: false,
+  // Hide the Next.js development-tools indicator (the "N" button in the
+  // bottom-left corner). It is a dev-only overlay, not part of the app.
+  devIndicators: false,
   images: {
     remotePatterns: [
       {

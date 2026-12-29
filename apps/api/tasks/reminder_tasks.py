@@ -2,6 +2,8 @@ from .celery_app import celery_app
 from ..database import SessionLocal
 from ..models.asset import Asset
 from ..models.activity import Notification, NotificationType
+from ..models.user import User
+from ..services.notification_preferences import ASSIGNMENT, wants_in_app
 from datetime import datetime, timezone, timedelta
 
 
@@ -27,11 +29,13 @@ def send_due_date_reminders():
                 Notification.created_at >= now - timedelta(hours=1),
             ).first()
             if not recent:
-                db.add(Notification(
-                    user_id=asset.assignee_id,
-                    type=NotificationType.due_soon,
-                    asset_id=asset.id,
-                ))
+                assignee = db.get(User, asset.assignee_id)
+                if wants_in_app(assignee, ASSIGNMENT):
+                    db.add(Notification(
+                        user_id=asset.assignee_id,
+                        type=NotificationType.due_soon,
+                        asset_id=asset.id,
+                    ))
         db.commit()
     finally:
         db.close()

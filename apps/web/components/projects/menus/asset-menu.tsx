@@ -7,6 +7,7 @@ import { withBasePath } from '@/lib/base-path'
 import { DownloadSubmenu } from '@/components/shared/download-menu'
 import { MenuAction, MenuSeparator } from '@/components/shared/item-menu'
 import type { Asset, DownloadOption } from '@/types'
+import { useT } from '@/i18n'
 
 export interface AssetMenuHandlers {
   onShare?: () => void
@@ -31,12 +32,13 @@ export function AssetMenuItems({
   onRename,
   onDelete,
 }: AssetMenuHandlers & { asset: Pick<Asset, 'id' | 'project_id'> }) {
+  const t = useT()
   return (
     <>
       {onShare && (
         <>
           <MenuAction icon={Share2} onSelect={onShare}>
-            Create Share Link
+            {t("Create Share Link")}
           </MenuAction>
           <MenuSeparator />
         </>
@@ -46,7 +48,7 @@ export function AssetMenuItems({
           <DownloadSubmenu load={loadDownloadOptions} onPick={onDownload} />
         ) : (
           <MenuAction icon={Download} onSelect={() => onDownload()} immediate>
-            Download
+            {t("Download")}
           </MenuAction>
         ))}
       <MenuAction
@@ -58,17 +60,17 @@ export function AssetMenuItems({
           )
         }}
       >
-        Copy Asset URL
+        {t("Copy Asset URL")}
       </MenuAction>
       {(onRename || onDelete) && <MenuSeparator />}
       {onRename && (
         <MenuAction icon={Pencil} onSelect={onRename}>
-          Rename
+          {t("Rename")}
         </MenuAction>
       )}
       {onDelete && (
         <MenuAction icon={Trash2} onSelect={onDelete} danger>
-          Delete
+          {t("Delete")}
         </MenuAction>
       )}
     </>

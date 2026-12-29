@@ -8,6 +8,7 @@ import { ContextMenuArea, DotsMenu } from '@/components/shared/item-menu'
 import { ProjectPoster } from './project-poster'
 import { useProjectMenu } from './menus/project-menu'
 import type { Project } from '@/types'
+import { useT } from '@/i18n'
 
 interface ProjectCardProps {
   project: Project
@@ -25,6 +26,7 @@ export function ProjectCard({
   showInfo = true,
   className,
 }: ProjectCardProps) {
+  const t = useT()
   const assetCount = project.asset_count ?? 0
   const { items: menuItems } = useProjectMenu(project, { isOwner })
 
@@ -60,12 +62,12 @@ export function ProjectCard({
               {project.is_public && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-black/30 backdrop-blur-sm px-2 py-0.5 text-[10px] font-medium text-white/90">
                   <Globe className="h-2.5 w-2.5" />
-                  Public
+                  {t("Public")}
                 </span>
               )}
               {showRole && project.role && project.role !== 'owner' && (
                 <span className="inline-flex items-center rounded-full bg-black/30 backdrop-blur-sm px-2 py-0.5 text-[10px] font-medium text-white/90 capitalize">
-                  {project.role}
+                  {t(project.role)}
                 </span>
               )}
             </div>
@@ -76,8 +78,8 @@ export function ProjectCard({
             <div className="flex items-center justify-between px-3 py-2.5">
               <span className="text-2xs text-text-tertiary">
                 {assetCount > 0
-                  ? `${assetCount} item${assetCount !== 1 ? 's' : ''} · ${formatBytes(project.storage_bytes ?? 0)}`
-                  : `Updated ${formatRelativeTime(project.created_at)}`}
+                  ? `${assetCount !== 1 ? t('{{count}} items', { count: assetCount }) : t('1 item')} · ${formatBytes(project.storage_bytes ?? 0)}`
+                  : t('Updated {{time}}', { time: formatRelativeTime(project.created_at, t) })}
               </span>
             </div>
           )}
@@ -87,7 +89,7 @@ export function ProjectCard({
         {menuItems && (
           <DotsMenu items={menuItems}>
             <button
-              aria-label={`${project.name} menu`}
+              aria-label={t('{{name}} menu', { name: project.name })}
               className={cn(
                 'absolute flex h-7 w-7 items-center justify-center rounded-md transition-all opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100',
                 // Without the info row it sits on the poster, styled like the badges.

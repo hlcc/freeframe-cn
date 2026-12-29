@@ -57,6 +57,9 @@ from ..services import comment_export
 from ..services.branding_service import DEFAULT_ORG_NAME
 from ..services.guests import resolve_guest
 from ..services.versions import current_version
+from ..services.notification_preferences import (
+    COMMENT, MENTION, REPLY, wants_email, wants_in_app,
+)
 from ..services.permissions import (
     require_asset_access, can_access_asset, can_access_asset_audited,
     validate_share_link_with_session, validate_asset_in_share,
@@ -503,12 +506,13 @@ def _notify_parent_author_about_reply(
     if not parent_author or not can_access_asset(db, asset, parent_author):
         return
 
-    db.add(Notification(
-        user_id=parent.author_id,
-        type=NotificationType.comment,
-        asset_id=asset.id,
-        comment_id=reply.id,
-    ))
+    if wants_in_app(parent_author, REPLY):
+        db.add(Notification(
+            user_id=parent.author_id,
+            type=NotificationType.comment,
+            asset_id=asset.id,
+            comment_id=reply.id,
+        ))
 
 
 def _create_mentions(db: Session, comment: Comment, asset: Asset, body: str, author_name: str, mention_user_ids: list | None = None) -> None:
@@ -541,22 +545,23 @@ def _create_mentions(db: Session, comment: Comment, asset: Asset, body: str, aut
     for user in mentioned_users:
         mention = Mention(comment_id=comment.id, mentioned_user_id=user.id)
         db.add(mention)
-        notif = Notification(
-            user_id=user.id,
-            type=NotificationType.mention,
-            asset_id=asset.id,
-            comment_id=comment.id,
-        )
-        db.add(notif)
+        if wants_in_app(user, MENTION):
+            db.add(Notification(
+                user_id=user.id,
+                type=NotificationType.mention,
+                asset_id=asset.id,
+                comment_id=comment.id,
+            ))
 
-        asset_link = f"{settings.frontend_url}/projects/{asset.project_id}/assets/{asset.id}"
-        send_task_safe(send_mention_email,
-            to_email=user.email,
-            mentioner_name=author_name,
-            asset_name=asset.name,
-            comment_preview=body[:200],
-            asset_link=asset_link,
-        )
+        if wants_email(user, MENTION):
+            asset_link = f"{settings.frontend_url}/projects/{asset.project_id}/assets/{asset.id}"
+            send_task_safe(send_mention_email,
+                to_email=user.email,
+                mentioner_name=author_name,
+                asset_name=asset.name,
+                comment_preview=body[:200],
+                asset_link=asset_link,
+            )
 
 
 # ── Routes ─────────────────────────────────────────────────────────────────────
@@ -658,12 +663,14 @@ def create_comment(
 
     # Notify asset creator about the comment (unless they're the commenter)
     if asset.created_by and asset.created_by != current_user.id:
-        db.add(Notification(
-            user_id=asset.created_by,
-            type=NotificationType.comment,
-            asset_id=asset_id,
-            comment_id=comment.id,
-        ))
+        creator = db.get(User, asset.created_by)
+        if wants_in_app(creator, COMMENT):
+            db.add(Notification(
+                user_id=asset.created_by,
+                type=NotificationType.comment,
+                asset_id=asset_id,
+                comment_id=comment.id,
+            ))
 
     # Activity log
     activity = ActivityLog(user_id=current_user.id, asset_id=asset_id, action=ActivityAction.commented)
@@ -1384,13 +1391,13 @@ def guest_comment(
         if user and can_access_asset(db, asset, user):
             mention = Mention(comment_id=comment.id, mentioned_user_id=user.id)
             db.add(mention)
-            notif = Notification(
-                user_id=user.id,
-                type=NotificationType.mention,
-                asset_id=asset.id,
-                comment_id=comment.id,
-            )
-            db.add(notif)
+            if wants_in_app(user, MENTION):
+                db.add(Notification(
+                    user_id=user.id,
+                    type=NotificationType.mention,
+                    asset_id=asset.id,
+                    comment_id=comment.id,
+                ))
 
     _notify_parent_author_about_reply(db, parent, comment, asset, author_id)
 

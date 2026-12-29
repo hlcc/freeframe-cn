@@ -13,6 +13,7 @@ import {
   MOCK_WIDTH,
   MOCK_HEIGHT,
 } from './app-shell-mock'
+import { useT } from '@/i18n'
 
 const SCREENS = [
   { key: 'app', label: 'App' },
@@ -34,6 +35,7 @@ type ScreenKey = (typeof SCREENS)[number]['key']
  * lands rather than waiting for a reload.
  */
 export function BrandingPreview() {
+  const t = useT()
   const { orgName, orgLogoDark, orgLogoLight, loginLogoUrl } = useBrandingStore()
   const theme = useResolvedTheme()
   const [screen, setScreen] = React.useState<ScreenKey>('app')
@@ -78,13 +80,13 @@ export function BrandingPreview() {
           <Eye className="h-4 w-4 text-text-primary" />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-text-primary">Preview</p>
+          <p className="text-sm font-semibold text-text-primary">{t("Preview")}</p>
           <p className="text-xs text-text-tertiary">
             {screen === 'login'
-              ? 'What people see before signing in'
+              ? t('What people see before signing in')
               : screen === 'email'
-                ? 'What this instance sends from'
-                : 'What your team sees after signing in'}
+                ? t('What this instance sends from')
+                : t('What your team sees after signing in')}
           </p>
         </div>
 
@@ -102,7 +104,7 @@ export function BrandingPreview() {
                   : 'text-text-tertiary hover:text-text-secondary',
               )}
             >
-              {s.label}
+              {t(s.label)}
             </button>
           ))}
         </div>
@@ -158,10 +160,10 @@ export function BrandingPreview() {
 
       <p className="mt-3 text-xs text-text-tertiary">
         {screen === 'login'
-          ? 'Uses the sign-in logo when one is set, falling back to your org logo. Copies the real screen’s spacing, so the mark is shown at the size it will actually render.'
+          ? t('Uses the sign-in logo when one is set, falling back to your org logo. Copies the real screen’s spacing, so the mark is shown at the size it will actually render.')
           : screen === 'email'
-            ? 'Every email this instance sends carries your name in the header and footer. The From line follows it too, unless MAIL_FROM_NAME pins a different one.'
-            : 'The sidebar is a faithful copy: same widths, spacing and logo size as the real one. Projects and avatars are placeholders.'}
+            ? t('Every email this instance sends carries your name in the header and footer. The From line follows it too, unless MAIL_FROM_NAME pins a different one.')
+            : t('The sidebar is a faithful copy: same widths, spacing and logo size as the real one. Projects and avatars are placeholders.')}
       </p>
     </div>
   )

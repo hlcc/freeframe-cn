@@ -64,10 +64,11 @@ describe('nav tables', () => {
     ])
   })
 
-  it('keeps the three Account pages at their old addresses', () => {
+  it('keeps the Account pages at their addresses, plus the fork Language page', () => {
     expect(ACCOUNT_ITEMS.map((i) => i.href)).toEqual([
       '/settings/profile',
       '/settings/appearance',
+      '/settings/language',
       '/settings/notifications',
     ])
   })

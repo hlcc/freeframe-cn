@@ -17,6 +17,7 @@ import { CommentPanel } from '@/components/review/comment-panel'
 import { CommentInput } from '@/components/review/comment-input'
 import { VersionSwitcher } from '@/components/review/version-switcher'
 import { VERDICT_ROW_CLASS, VerdictControls } from '@/components/review/verdict-controls'
+import { VersionFieldsDetails } from '@/components/review/version-fields'
 import { ShareDialog } from '@/components/review/share-dialog'
 import { ThumbnailMenu, withThumbnailChoice } from '@/components/review/thumbnail-menu'
 import { videoPoster, type PosterAfterChange } from '@/lib/video-poster'
@@ -54,6 +55,7 @@ import { downloadAsset } from '@/lib/asset-download'
 import { assetTypeLabel, assetDisplayName, nameWithExtension } from '@/lib/file-kinds'
 import { usePageTitle } from '@/hooks/use-page-title'
 import type { Project, AssetResponse, ProjectMember, FolderTreeNode, ProjectRole } from '@/types'
+import { useT } from '@/i18n'
 
 const acceptByType: Record<string, string> = {
   video: 'video/*',
@@ -63,6 +65,7 @@ const acceptByType: Record<string, string> = {
 }
 
 function ReviewScreenInner({ projectId }: { projectId: string }) {
+  const t = useT()
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -355,7 +358,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
       <div className="flex h-full items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-          <span className="text-xs text-text-tertiary">Loading asset...</span>
+          <span className="text-xs text-text-tertiary">{t("Loading asset...")}</span>
         </div>
       </div>
     )
@@ -420,9 +423,9 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
                   <Loader2 className="h-6 w-6 animate-spin text-accent" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-text-primary">Processing asset</p>
+                  <p className="text-sm font-medium text-text-primary">{t("Processing asset")}</p>
                   <p className="text-xs text-text-tertiary mt-1">
-                    This may take a few minutes depending on file size.
+                    {t("This may take a few minutes depending on file size.")}
                   </p>
                 </div>
               </>
@@ -432,9 +435,9 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
                   <Info className="h-6 w-6 text-status-error" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-text-primary">Processing failed</p>
+                  <p className="text-sm font-medium text-text-primary">{t("Processing failed")}</p>
                   <p className="text-xs text-text-tertiary mt-1">
-                    Try uploading a new version of this asset.
+                    {t("Try uploading a new version of this asset.")}
                   </p>
                 </div>
               </>
@@ -444,9 +447,9 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
                   <Info className="h-6 w-6 text-text-tertiary" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-text-primary">Version not ready</p>
+                  <p className="text-sm font-medium text-text-primary">{t("Version not ready")}</p>
                   <p className="text-xs text-text-tertiary mt-1">
-                    This version is still being prepared.
+                    {t("This version is still being prepared.")}
                   </p>
                 </div>
               </>
@@ -547,7 +550,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
             sizeBytes={file?.file_size_bytes}
             onDownload={() =>
               downloadAsset(asset.id, undefined, false, currentVersion.id).catch(() => {
-                toast.error('Download failed')
+                toast.error(t('Download failed'))
               })
             }
           />
@@ -574,7 +577,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
                 : 'text-text-tertiary hover:text-text-secondary',
             )}
           >
-            Comments
+            {t("Comments")}
           </button>
           <button
             onClick={() => setActiveTab('fields')}
@@ -585,7 +588,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
                 : 'text-text-tertiary hover:text-text-secondary',
             )}
           >
-            Fields
+            {t("Fields")}
           </button>
         </div>
       </div>
@@ -620,22 +623,22 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
     <div className="flex-1 overflow-y-auto p-4 space-y-4">
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs text-text-tertiary">Name</span>
+          <span className="text-xs text-text-tertiary">{t("Name")}</span>
           <span className="text-xs text-text-primary font-medium truncate ml-4">{assetDisplayName(asset)}</span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-xs text-text-tertiary">Type</span>
-          <span className="text-xs text-text-primary">{assetTypeLabel(asset)}</span>
+          <span className="text-xs text-text-tertiary">{t("Type")}</span>
+          <span className="text-xs text-text-primary">{t(assetTypeLabel(asset))}</span>
         </div>
         {currentVersion && (
           <div className="flex items-center justify-between">
-            <span className="text-xs text-text-tertiary">Version</span>
+            <span className="text-xs text-text-tertiary">{t("Version")}</span>
             <span className="text-xs text-text-primary">v{currentVersion.version_number}</span>
           </div>
         )}
         {currentVersion && (
           <div className="flex items-center justify-between">
-            <span className="text-xs text-text-tertiary">Processing</span>
+            <span className="text-xs text-text-tertiary">{t("Processing")}</span>
             <span className={cn(
               'text-xs capitalize',
               currentVersion.processing_status === 'ready' && 'text-status-success',
@@ -643,10 +646,11 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
               currentVersion.processing_status === 'failed' && 'text-status-error',
               currentVersion.processing_status === 'uploading' && 'text-text-tertiary',
             )}>
-              {currentVersion.processing_status}
+              {t(currentVersion.processing_status)}
             </span>
           </div>
         )}
+        <VersionFieldsDetails assetId={asset.id} version={currentVersion} />
       </div>
     </div>
   )
@@ -664,8 +668,8 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
               does; it used to go to the project root from anywhere. */}
           <Link
             href={projectFolderHref(asset.project_id, asset.folder_id)}
-            aria-label={asset.folder_id ? 'Back to folder' : 'Back to project'}
-            title={asset.folder_id ? 'Back to folder' : 'Back to project'}
+            aria-label={t(asset.folder_id ? 'Back to folder' : 'Back to project')}
+            title={t(asset.folder_id ? 'Back to folder' : 'Back to project')}
             className="flex items-center justify-center h-7 w-7 rounded-md text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -719,18 +723,18 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
                 onClick={() => prevAsset && navigateAsset(prevAsset.id)}
                 disabled={!prevAsset}
                 className="flex items-center justify-center h-7 w-7 rounded-md text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                title="Previous asset (←)"
+                title={t("Previous asset (←)")}
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <span className="text-xs text-text-secondary tabular-nums px-1">
-                {currentIndex + 1} of {totalAssets}
+                {currentIndex + 1} {t("of")} {totalAssets}
               </span>
               <button
                 onClick={() => nextAsset && navigateAsset(nextAsset.id)}
                 disabled={!nextAsset}
                 className="flex items-center justify-center h-7 w-7 rounded-md text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                title="Next asset (→)"
+                title={t("Next asset (→)")}
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -752,7 +756,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
               if (!file || !asset) return
               // No row without a session: the upload would belong to nobody.
               if (startVersionUpload(file, asset.id, asset.name, asset.project_id, project?.name) === null) {
-                toast.error('Sign in to upload')
+                toast.error(t('Sign in to upload'))
               }
               e.target.value = ''
               // The new version (it starts as "uploading") is fetched when the
@@ -773,12 +777,12 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
               refetchComments()
             }}
             onCurrentVersionSet={(version) => {
-              toast.info(`v${version.version_number} is now the current version`)
+              toast.info(t('v{{n}} is now the current version', { n: version.version_number }))
             }}
             onShownVersionDeleted={(deleted, now) => {
               toast.info(now
-                ? `v${deleted.version_number} deleted — now showing v${now.version_number}`
-                : `v${deleted.version_number} deleted`)
+                ? t('v{{n}} deleted — now showing v{{m}}', { n: deleted.version_number, m: now.version_number })
+                : t('v{{n}} deleted', { n: deleted.version_number }))
             }}
           />
           {verdictsInTopBar && verdictControls}
@@ -798,19 +802,19 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
                 router.replace(`${pathname}?${p.toString()}`, { scroll: false })
               }}
               className="inline-flex items-center gap-1.5 rounded-md px-2.5 h-8 text-xs font-medium border border-border text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
-              title="Compare versions"
+              title={t("Compare versions")}
             >
               <GitCompareArrows className="h-3.5 w-3.5" />
-              Compare
+              {t("Compare")}
             </button>
           )}
           <button
             onClick={() => versionFileInputRef.current?.click()}
             className="inline-flex items-center gap-1.5 rounded-md px-2.5 h-8 text-xs font-medium border border-border text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
-            title="Upload new version"
+            title={t("Upload new version")}
           >
             <Upload className="h-3.5 w-3.5" />
-            New Version
+            {t("New Version")}
           </button>
           <ShareDialog assetId={asset.id} assetName={asset.name} projectId={projectId} asset={asset} />
           <button
@@ -826,7 +830,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
                 ? 'bg-bg-hover text-text-primary'
                 : 'text-text-tertiary hover:text-text-primary hover:bg-bg-hover',
             )}
-            title="Toggle sidebar"
+            title={t("Toggle sidebar")}
           >
             <Columns2 className="h-4 w-4" />
           </button>
@@ -878,7 +882,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
             >
               {versionQueueLine ? (
                 <span className="rounded-md border border-border bg-bg-secondary/95 px-3 py-1.5 text-xs text-text-secondary shadow-lg">
-                  {versionQueueLine}
+                  {t(versionQueueLine)}
                 </span>
               ) : null}
             </div>

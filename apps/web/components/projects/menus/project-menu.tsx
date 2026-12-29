@@ -9,6 +9,7 @@ import { MenuAction, MenuLabel, MenuSeparator } from '@/components/shared/item-m
 import { effectiveProjectRole } from '@/lib/project-role'
 import { useAuthStore } from '@/stores/auth-store'
 import type { Project } from '@/types'
+import { useT } from '@/i18n'
 
 /**
  * A project's menu, for the card's ⋯ button and right-click on a card or a
@@ -22,6 +23,7 @@ import type { Project } from '@/types'
  * in its Delete project row, behind a typed confirmation.
  */
 export function useProjectMenu(project: Project, { isOwner }: { isOwner?: boolean }) {
+  const t = useT()
   const router = useRouter()
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
   const canManage = isOwner || effectiveProjectRole(project.role, isSuperAdmin) === 'owner'
@@ -31,20 +33,20 @@ export function useProjectMenu(project: Project, { isOwner }: { isOwner?: boolea
 
   const items = canManage ? (
     <>
-      <MenuLabel>Project</MenuLabel>
+      <MenuLabel>{t("Project")}</MenuLabel>
       <MenuAction icon={ExternalLink} onSelect={() => window.open(projectUrl(), '_blank')} immediate>
-        Open in New Tab
+        {t("Open in New Tab")}
       </MenuAction>
       <MenuAction icon={LinkIcon} onSelect={() => { void copyToClipboard(projectUrl()) }} immediate>
-        Copy Link
+        {t("Copy Link")}
       </MenuAction>
       <MenuSeparator />
       <MenuAction icon={Settings} onSelect={() => router.push(settingsPath)}>
-        Project Settings
+        {t("Project Settings")}
       </MenuAction>
       <MenuSeparator />
       <MenuAction icon={Trash2} onSelect={() => router.push(`${settingsPath}?tab=danger`)} danger>
-        Delete Project
+        {t("Delete Project")}
       </MenuAction>
     </>
   ) : null

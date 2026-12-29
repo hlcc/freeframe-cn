@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Check } from "lucide-react";
+import { useT } from '@/i18n'
 
 /** A "Saved" flag that clears itself after 2s; a second save restarts the clock. */
 export function useSavedFlash(): [boolean, () => void] {
@@ -17,10 +18,11 @@ export function useSavedFlash(): [boolean, () => void] {
 }
 
 export function SavedMark() {
+  const t = useT()
   return (
     <span className="inline-flex items-center gap-1 text-xs text-status-success">
       <Check className="h-3.5 w-3.5" />
-      Saved
+      {t("Saved")}
     </span>
   );
 }

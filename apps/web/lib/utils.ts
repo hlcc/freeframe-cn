@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import type { TranslateFn } from '@/i18n'
 
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs))
@@ -74,12 +75,17 @@ export function formatBytes(bytes: number): string {
  * Time remaining as the uploads panel words it, rounded up to the minute
  * e.g. 20 → "< 1 min left", 180 → "3 min left", 4800 → "1 h 20 min left"
  */
-export function formatTimeLeft(seconds: number): string {
-  if (seconds < 60) return '< 1 min left'
+export function formatTimeLeft(seconds: number, t?: TranslateFn): string {
+  if (seconds < 60) return t ? t('< 1 min left') : '< 1 min left'
   const minutes = Math.ceil(seconds / 60)
-  if (minutes < 60) return `${minutes} min left`
+  if (minutes < 60) return t ? t('{{n}} min left', { n: minutes }) : `${minutes} min left`
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
+  if (t) {
+    return rest
+      ? t('{{h}} h {{m}} min left', { h: hours, m: rest })
+      : t('{{h}} h left', { h: hours })
+  }
   return rest ? `${hours} h ${rest} min left` : `${hours} h left`
 }
 
@@ -107,28 +113,39 @@ export function storageMeterState(
  * Format an ISO date string into a relative time string
  * e.g. "2 hours ago", "3 days ago", "just now"
  */
-export function formatRelativeTime(date: string): string {
+export function formatRelativeTime(date: string, t?: TranslateFn): string {
   const now = Date.now()
   const then = new Date(date).getTime()
   const diffMs = now - then
   const diffSecs = Math.floor(diffMs / 1000)
 
-  if (diffSecs < 60) return 'just now'
+  if (diffSecs < 60) return t ? t('just now') : 'just now'
+
+  // Without a translator (pure helper callers / tests) keep the original
+  // English wording; components pass their `t` so the text follows the UI
+  // language. English keeps its singular/plural grammar via the chosen key.
+  const ago = (
+    n: number,
+    singularKey: string,
+    pluralKey: string,
+    unit: string,
+  ): string =>
+    t ? t(n === 1 ? singularKey : pluralKey, { n }) : `${n} ${unit}${n !== 1 ? 's' : ''} ago`
 
   const diffMins = Math.floor(diffSecs / 60)
-  if (diffMins < 60) return `${diffMins} minute${diffMins !== 1 ? 's' : ''} ago`
+  if (diffMins < 60) return ago(diffMins, '1 minute ago', '{{n}} minutes ago', 'minute')
 
   const diffHours = Math.floor(diffMins / 60)
-  if (diffHours < 24) return `${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`
+  if (diffHours < 24) return ago(diffHours, '1 hour ago', '{{n}} hours ago', 'hour')
 
   const diffDays = Math.floor(diffHours / 24)
-  if (diffDays < 30) return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`
+  if (diffDays < 30) return ago(diffDays, '1 day ago', '{{n}} days ago', 'day')
 
   const diffMonths = Math.floor(diffDays / 30)
-  if (diffMonths < 12) return `${diffMonths} month${diffMonths !== 1 ? 's' : ''} ago`
+  if (diffMonths < 12) return ago(diffMonths, '1 month ago', '{{n}} months ago', 'month')
 
   const diffYears = Math.floor(diffMonths / 12)
-  return `${diffYears} year${diffYears !== 1 ? 's' : ''} ago`
+  return ago(diffYears, '1 year ago', '{{n}} years ago', 'year')
 }
 
 /**

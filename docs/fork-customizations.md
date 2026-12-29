@@ -1,0 +1,80 @@
+# Fork 定制说明
+
+本仓库在 FreeFrame v1.25.0 上游基础上加入三项定制。本文档记录改动落点、行为约定与升级步骤。
+
+## 1. 简体中文界面（源码级 i18n）
+
+![中文登录页（跟随系统语言自动显示）](images/fork-zh-login.png)
+
+- **使用**：设置 → 账户 → 语言（`/settings/language`）切换。未保存过选择时，界面自动跟随系统/浏览器语言（`Accept-Language`，`zh-*` → 简体中文，其余英文）；在设置里选过语言后写 cookie（`ff-locale`，供服务端首屏使用）+ 当前浏览器 `localStorage`，之后登录 / 初始化 / 邀请页也按这个选择显示（不写入账户偏好）。
+- **实现**：`apps/web/i18n/`（详见 [`apps/web/i18n/README.md`](../apps/web/i18n/README.md)）。
+  **源码级 `t()`**：组件里 `const t = useT()`，文案写成 `t('Cancel')`；
+  动态值用 `{{name}}`：`t('Delete "{{name}}"?', { name })`；中文集中在
+  `apps/web/i18n/zh-CN.ts`。没有中文条目时回退英文 key。
+  根布局 `app/layout.tsx` 读取 cookie / `Accept-Language` 得到 `initialLocale` 传给
+  `I18nProvider` 并写入 `<html lang>`，因此首屏就是正确语言，没有英文闪现。
+  之前尝试的运行时 DOM 翻译叠加层（MutationObserver、逐节点替换）已全部移除。
+- **上游改动**：所有显示文案都改成了 `t(...)` / `tNow(...)`（覆盖 80+ 个前端文件；属预期，
+  合并上游时文字行会有普通冲突），基础设施改动集中在：
+  - `apps/web/app/layout.tsx`：服务端解析 initialLocale + `<I18nProvider>`；
+  - `apps/web/lib/settings-nav.ts`：账号导航加 `Language`；
+  - 新增：`apps/web/i18n/**`、`apps/web/app/(dashboard)/settings/language/page.tsx`；
+  - `apps/web/next.config.js`：`devIndicators: false`，隐藏 Next.js 开发模式左下角的 N 指示器（仅开发环境，不影响生产）。
+  - `lib/utils.ts` 的 `formatRelativeTime` / `formatTimeLeft` 增加可选 `t` 参数；
+    `lib/*` 与 `stores/upload-store.ts` 的事件/异步错误文案改用 `tNow()`。
+- **新增文案**：界面字符串包 `t('English')`，并在 `zh-CN.ts` 补 `'English': '中文'`。
+  `i18n/__tests__/dictionary-keys.test.ts` 用 AST 扫描所有字面量 `t()` key，缺词条会失败。
+- **不覆盖**：邮件模板、API 返回的英文错误详情（服务端文案）、`<title>`/metadata。
+  日期大多通过 `intlLocale(locale)` 跟随界面语言；少数无参 `toLocaleDateString()` 仍跟随浏览器 locale。
+- **多义词**：`t(key, vars, context)` 的第三参可按上下文覆盖中文（`zhCNContext`，如上传筛选
+  按钮的 `Active` → `进行中`）。
+
+## 2. 通知默认改为「仅应用内」
+
+- **默认值**：`email_frequency = "never"`，六个通道
+  （`general_comments` / `comment_replies` / `mentions` / `other_uploads` /
+  `status_updates` / `assigned_to_you`）默认 `"in_app"`。
+- **前端**：`apps/web/app/(dashboard)/settings/notifications/page.tsx` 的 `defaults` 与
+  `<select>` 回退值。
+- **后端**：新增 `apps/api/services/notification_preferences.py` 作为唯一策略来源。
+  上游原本**从未读取**这些偏好——应用内通知与 @提及 / 审批邮件都是无条件发送的，所以仅改
+  前端默认值不会改变实际行为，本次一并补齐了门控：
+  - `routers/comments.py`：@提及（通知 + 邮件；`Mention` 关系行始终保留）、回复通知、
+    新评论通知、分享链接访客评论中的 @提及；
+  - `services/verdicts.py`：审批结论通知 + 给素材创建者的审批邮件；
+  - `routers/assets.py`：分配通知；
+  - `tasks/reminder_tasks.py`：到期提醒通知。
+- **语义**：通道 `all_off` → 不建应用内通知、不发邮件；`in_app` → 只建应用内通知；
+  `all_on` → 应用内通知 + 邮件（且 `email_frequency != "never"`）。缺失 / 未知 / 非法的值
+  一律按安全的 `in_app` 默认处理。显式已保存的用户选择保持不变。
+- **注意**：非 `never` 的 `15min` / `hourly` / `daily` 目前仍立即发送（上游没有聚合队列）；
+  `send_comment_email` / `send_assignment_email` 上游没有调用点，本次也没有开始发送。
+- **测试**：`apps/api/tests/test_notification_preferences.py`；少量既有邮件断言测试改为
+  显式开启邮件（`test_share_links_trashed_content.py` 的种子用户）。
+
+## 3. 查看器「字段」标签页：上传者与审核状态
+
+- **前端**：新增 `apps/web/components/review/version-fields.tsx`，在
+  `apps/web/app/(dashboard)/projects/[id]/assets/[assetId]/page.tsx` 的 `fieldsBody`
+  中（Processing 行之后）挂载；桌面侧栏与移动端 sheet 共用 `fieldsBody`，两处都会显示。
+- **上传者**：当前版本的 `created_by`（`AssetVersion.created_by`，随版本切换），用既有
+  `GET /users?ids=<uuid>` 解析姓名；加载中显示 `…`，未知 / 已删除用户显示 `Unknown`。
+- **审核状态**：绑定**当前版本**，读 `verdictsKey(assetId, versionId)`（与顶部审核控件
+  同一个 SWR key，`approval_updated` SSE 会同步刷新）：
+  `rejected` → 已拒绝；`changes_requested` → 需修改；`approved` → 已通过；无结论 → 待审核。
+  取最严重的结论（拒绝 > 需修改 > 通过），与 `verdictTone()` 的判定一致。
+- 复用现有 API，**没有新增表 / 迁移 / 路由**；未改项目页侧栏的 Fields 面板和分享页。
+
+![查看器 Fields 标签（中文界面，v1 已通过；切到 v2 时上传者与审核状态随版本变化）](images/fork-zh-fields.png)
+
+## 升级步骤（合并上游时）
+
+1. 合并上游 `main`。文字改动会与上游冲突（因为源码里包了 `t()`）：按上游新文案更新
+   `t('...')` key，并在 `zh-CN.ts` 补/改中文；`i18n/` 目录内通常不冲突。
+2. 跑后端（需要 Postgres + 迁移）与前端测试、类型检查、`next build`：
+   - `python -m pytest apps/api/tests/ -q`
+   - `cd apps/web && pnpm exec tsc --noEmit && pnpm test && pnpm build`
+3. `dictionary-keys.test.ts` 失败会列出缺中文的词条；补到 `apps/web/i18n/zh-CN.ts`。
+4. 确认通知默认值与 Fields 组件挂载仍在（上游若重构 `fieldsBody` / 通知页面，按本文档
+   的落点重新挂接）。
+5. 本次定制没有新增数据库迁移，无需额外数据迁移。

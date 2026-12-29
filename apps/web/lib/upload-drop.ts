@@ -25,6 +25,7 @@ import { currentSubject } from '@/lib/upload-owner'
 import type { Collected } from '@/lib/upload-folder-walk'
 import { assetNameFor, planDrop, planNotes } from '@/lib/upload-media-types'
 import { useUploadStore, type StartItem } from '@/stores/upload-store'
+import { tNow } from '@/i18n'
 
 /** How many folders deep a dropped tree is made: the server's
  *  MAX_FOLDER_DEPTH. The server also cuts each path to the room left under
@@ -39,11 +40,15 @@ export const MAX_ENSURE_NODES = 2_000
 export const NOTHING_TO_UPLOAD = 'There were no files to upload.'
 
 export function unreadableNote(n: number): string {
-  return n === 1 ? '1 file or folder could not be read' : `${n} files or folders could not be read`
+  return n === 1
+    ? tNow('1 file or folder could not be read')
+    : tNow('{{n}} files or folders could not be read', { n })
 }
 
 export function ensureFailedNote(reason: string): string {
-  return `Could not create folders: ${reason.replace(/[.\s]+$/, '')}. Nothing was uploaded.`
+  return tNow('Could not create folders: {{reason}}. Nothing was uploaded.', {
+    reason: reason.replace(/[.\s]+$/, ''),
+  })
 }
 
 export interface DropDestination {
@@ -140,7 +145,7 @@ export async function ensureUploadFolders(
     // One answer per path asked, in the order asked. Matched by position, not
     // by the path echoed back, which the server may have tidied (stripped,
     // normalised) on the way.
-    if (folders.length !== chunk.length) throw new Error('The server did not answer for every folder')
+    if (folders.length !== chunk.length) throw new Error(tNow('The server did not answer for every folder'))
     chunk.forEach((path, i) => out.set(keyOf(path), folders[i].folder_id ?? null))
   }
   return out
@@ -205,7 +210,7 @@ export async function startDrop(
   if (unread > 0) notes.push(unreadableNote(unread))
 
   if (plan.upload.length === 0) {
-    for (const text of notes.length > 0 ? notes : [NOTHING_TO_UPLOAD]) store.addDropNote(text, owner)
+    for (const text of notes.length > 0 ? notes : [tNow(NOTHING_TO_UPLOAD)]) store.addDropNote(text, owner)
     return { kind: 'nothing' }
   }
 

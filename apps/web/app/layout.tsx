@@ -1,9 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans } from "next/font/google";
+import { cookies, headers } from "next/headers";
 import { ToastProvider } from "@/components/shared/toast";
 import { ThemeInitializer } from "@/components/shared/theme-initializer";
 import { BrandingHead } from "@/components/shared/branding-head";
 import { BrandingProvider } from "@/components/shared/branding-provider";
+import {
+  I18nProvider,
+  LOCALE_COOKIE,
+  normalizeLocale,
+  resolveAcceptLanguage,
+  type Locale,
+} from "@/i18n";
 import { getServerBranding } from "@/lib/branding-server";
 import { accentVars } from "@/lib/accent";
 import { withBasePath } from "@/lib/base-path";
@@ -57,12 +65,29 @@ export const viewport: Viewport = {
 const DEFAULT_FAVICON = "/logo-icon.png";
 const DEFAULT_APPLE_ICON = "/apple-icon.png";
 
+async function resolveInitialLocale(): Promise<Locale> {
+  try {
+    const cookieStore = await cookies();
+    const stored = normalizeLocale(cookieStore.get(LOCALE_COOKIE)?.value);
+    if (stored) return stored;
+    const requestHeaders = await headers();
+    return resolveAcceptLanguage(requestHeaders.get("accept-language"));
+  } catch {
+    return "en";
+  }
+}
+
 export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const branding = await getServerBranding();
+  // Resolve the interface language on the server so the first paint is already
+  // in the chosen language (cookie wins, else Accept-Language, else English).
+  // Outside a request scope (a test rendering the layout directly) fall back
+  // to English rather than failing the render.
+  const initialLocale = await resolveInitialLocale();
   const favicon = logoUrlFromApi(branding?.favicon_url) || withBasePath(DEFAULT_FAVICON);
   const appleIcon = logoUrlFromApi(branding?.apple_icon_url) || withBasePath(DEFAULT_APPLE_ICON);
   // Painting the accent from the server too, so a branded instance does not
@@ -71,7 +96,7 @@ export default async function RootLayout({
 
   return (
     <html
-      lang="en"
+      lang={initialLocale}
       suppressHydrationWarning
       data-ff-upload-concurrency={String(serverUploadConcurrency())}
       style={accent as React.CSSProperties | undefined}
@@ -99,7 +124,10 @@ export default async function RootLayout({
               title and icons rendered above alone, instead of resetting them to
               the defaults and undoing the very flash this removes. */}
           <BrandingHead />
-          <ToastProvider>{children}</ToastProvider>
+          {/* Fork customization: interface language provider (apps/web/i18n). */}
+          <I18nProvider initialLocale={initialLocale}>
+            <ToastProvider>{children}</ToastProvider>
+          </I18nProvider>
         </BrandingProvider>
       </body>
     </html>

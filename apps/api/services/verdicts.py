@@ -34,6 +34,7 @@ from ..models.user import GuestUser, User
 from ..schemas.verdict import VerdictResponse, VerdictSummary, VerdictWho
 from ..services import event_service
 from ..services.avatar_keys import sign_avatar
+from ..services.notification_preferences import STATUS, wants_email, wants_in_app
 from ..services.permissions import is_instance_admin
 from ..tasks.celery_app import send_task_safe
 from ..tasks.email_tasks import send_approval_email
@@ -232,15 +233,16 @@ def set_verdict(
     email = None
     if not acted_as_creator:
         creator_facing_name = _creator_facing_name(db, project_id, actor)
-        db.add(Notification(
-            user_id=creator_id,
-            type=NotificationType.approval,
-            asset_id=asset_id,
-            actor_name=creator_facing_name,
-            detail=value,
-        ))
         creator = db.get(User, creator_id)
-        if creator is not None and creator.email:
+        if wants_in_app(creator, STATUS):
+            db.add(Notification(
+                user_id=creator_id,
+                type=NotificationType.approval,
+                asset_id=asset_id,
+                actor_name=creator_facing_name,
+                detail=value,
+            ))
+        if creator is not None and creator.email and wants_email(creator, STATUS):
             email = dict(
                 to_email=creator.email,
                 reviewer_name=creator_facing_name,

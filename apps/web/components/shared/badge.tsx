@@ -1,5 +1,8 @@
+'use client'
+
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 import type { AssetStatus } from '@/types'
 
 interface BadgeProps {
@@ -41,6 +44,7 @@ const statusConfig: Record<AssetStatus, { label: string; dot: string; bg: string
 }
 
 export function Badge({ status, className }: BadgeProps) {
+  const t = useT()
   const config = statusConfig[status]
   return (
     <span
@@ -52,7 +56,7 @@ export function Badge({ status, className }: BadgeProps) {
       )}
     >
       <span className={cn('h-1.5 w-1.5 rounded-full', config.dot)} />
-      {config.label}
+      {t(config.label)}
     </span>
   )
 }

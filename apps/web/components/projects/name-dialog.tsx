@@ -5,6 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useT } from '@/i18n'
 
 interface NameDialogProps {
   open: boolean
@@ -22,11 +23,12 @@ export function NameDialog({
   onOpenChange,
   title,
   description,
-  placeholder = 'Enter name...',
+  placeholder,
   defaultValue = '',
-  submitLabel = 'Create',
+  submitLabel,
   onSubmit,
 }: NameDialogProps) {
+  const t = useT()
   const [value, setValue] = React.useState(defaultValue)
   const inputRef = React.useRef<HTMLInputElement>(null)
 
@@ -79,7 +81,7 @@ export function NameDialog({
               ref={inputRef}
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder={placeholder}
+              placeholder={placeholder ?? t('Enter name...')}
               autoComplete="off"
             />
             <div className="flex justify-end gap-2">
@@ -89,10 +91,10 @@ export function NameDialog({
                 size="sm"
                 onClick={() => onOpenChange(false)}
               >
-                Cancel
+                {t("Cancel")}
               </Button>
               <Button type="submit" size="sm" disabled={!value.trim()}>
-                {submitLabel}
+                {submitLabel ?? t('Create')}
               </Button>
             </div>
           </form>

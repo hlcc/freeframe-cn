@@ -19,6 +19,7 @@ from ..schemas.verdict import VerdictSummary
 from ..services.permissions import require_project_role, require_project_visible, require_asset_access, can_access_asset_audited
 from ..services.s3_service import generate_presigned_get_url, build_download_filename
 from ..services.verdicts import verdict_summaries
+from ..services.notification_preferences import ASSIGNMENT, wants_in_app
 from ..services.downloads import (
     describe_choices, download_choices, download_filename, may_download_original,
     original_allowed_for_download, pick_or_refuse, ready_versions, version_in_name,
@@ -849,12 +850,14 @@ def update_assignment(
         asset.due_date = body.due_date
 
     if "assignee_id" in body.model_fields_set and body.assignee_id is not None:
-        notification = Notification(
-            user_id=body.assignee_id,
-            type=NotificationType.assignment,
-            asset_id=asset.id,
-        )
-        db.add(notification)
+        assignee = db.get(User, body.assignee_id)
+        if wants_in_app(assignee, ASSIGNMENT):
+            notification = Notification(
+                user_id=body.assignee_id,
+                type=NotificationType.assignment,
+                asset_id=asset.id,
+            )
+            db.add(notification)
 
     db.commit()
     db.refresh(asset)

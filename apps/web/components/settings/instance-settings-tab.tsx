@@ -11,6 +11,7 @@ import { SavedMark, useSavedFlash } from "@/components/settings/saved-flash";
 import { ShareLinkDefaultsSection } from "@/components/settings/share-link-defaults-section";
 import { useBrandingStore, type LoginMode } from "@/stores/branding-store";
 import type { InstanceSettings } from "@/types";
+import { useT } from '@/i18n'
 
 const LOGIN_MODE_LABELS: Record<LoginMode, string> = {
   magic_code: "Magic code",
@@ -66,6 +67,7 @@ function formatGb(bytes: number): string {
 }
 
 export function InstanceSettingsTab() {
+  const t = useT()
   const { data } = useSWR<InstanceSettings>(
     "/instance/settings",
     () => api.get<InstanceSettings>("/instance/settings"),
@@ -141,7 +143,7 @@ export function InstanceSettingsTab() {
       mutate("/instance/settings", updated, { revalidate: false });
       flashOriginalsSaved();
     } catch (err: unknown) {
-      setOriginalsError(err instanceof Error ? err.message : "Failed to save");
+      setOriginalsError(err instanceof Error ? err.message : t("Failed to save"));
     } finally {
       setPendingOriginals(null);
     }
@@ -164,7 +166,7 @@ export function InstanceSettingsTab() {
       mutate("/instance/settings", updated, { revalidate: false });
       flashNonMediaSaved();
     } catch (err: unknown) {
-      setNonMediaError(err instanceof Error ? err.message : "Failed to save");
+      setNonMediaError(err instanceof Error ? err.message : t("Failed to save"));
     } finally {
       setPendingNonMedia(null);
     }
@@ -187,7 +189,7 @@ export function InstanceSettingsTab() {
       mutate("/instance/settings", updated, { revalidate: false });
       flashPreviewThumbsSaved();
     } catch (err: unknown) {
-      setPreviewThumbsError(err instanceof Error ? err.message : "Failed to save");
+      setPreviewThumbsError(err instanceof Error ? err.message : t("Failed to save"));
     } finally {
       setPendingPreviewThumbs(null);
     }
@@ -276,7 +278,7 @@ export function InstanceSettingsTab() {
         return true;
       } catch (err: unknown) {
         if (seq !== compressionSeq.current) return false;
-        setCompressionError(err instanceof Error ? err.message : "Failed to save");
+        setCompressionError(err instanceof Error ? err.message : t("Failed to save"));
         // Nothing was stored, so the next attempt at this level has to go out
         // again rather than read as "already sent".
         compressionSent.current = undefined;
@@ -286,7 +288,7 @@ export function InstanceSettingsTab() {
         return false;
       }
     },
-    [flashCompressionSaved],
+    [flashCompressionSaved, t],
   );
 
   // Takes whatever step the gesture has arrived at and saves it, or drops the
@@ -352,7 +354,7 @@ export function InstanceSettingsTab() {
       await savePartSize(mode === "auto" ? 0 : DEFAULT_FIXED_PART_BYTES);
       if (mode === "fixed") setPartMb(String(DEFAULT_FIXED_PART_BYTES / MB));
     } catch (err: unknown) {
-      setPartError(err instanceof Error ? err.message : "Failed to save");
+      setPartError(err instanceof Error ? err.message : t("Failed to save"));
     } finally {
       setPendingPartMode(null);
     }
@@ -363,7 +365,10 @@ export function InstanceSettingsTab() {
   const commitPartSize = async (input: HTMLInputElement) => {
     if (!data || partInFlight.current) return;
     const saved = partSizeBytes;
-    const outOfRange = `Enter a whole number of MB from ${MIN_PART_MB} to ${MAX_PART_MB}.`;
+    const outOfRange = t("Enter a whole number of MB from {{min}} to {{max}}.", {
+      min: MIN_PART_MB,
+      max: MAX_PART_MB,
+    });
     if (input.validity.badInput) {
       setPartError(outOfRange);
       return;
@@ -389,7 +394,7 @@ export function InstanceSettingsTab() {
     try {
       await savePartSize(bytes);
     } catch (err: unknown) {
-      setPartError(err instanceof Error ? err.message : "Failed to save");
+      setPartError(err instanceof Error ? err.message : t("Failed to save"));
     } finally {
       partInFlight.current = false;
       setPartSaving(false);
@@ -405,7 +410,7 @@ export function InstanceSettingsTab() {
       setDefaultLoginMode(mode);
       flashModeSaved();
     } catch (err: unknown) {
-      setModeError(err instanceof Error ? err.message : "Failed to save");
+      setModeError(err instanceof Error ? err.message : t("Failed to save"));
     } finally {
       setPendingMode(null);
     }
@@ -418,7 +423,7 @@ export function InstanceSettingsTab() {
     const saved = data.storage_limit_bytes;
     // A type=number input reports unparseable text such as "1e" as "".
     if (input.validity.badInput) {
-      setLimitError("Enter a number of GB, or 0 for unlimited.");
+      setLimitError(t("Enter a number of GB, or 0 for unlimited."));
       return;
     }
     const raw = gb.trim();
@@ -431,12 +436,12 @@ export function InstanceSettingsTab() {
     }
     const n = Number(raw);
     if (!Number.isFinite(n) || n < 0) {
-      setLimitError("Enter a number of GB, or 0 for unlimited.");
+      setLimitError(t("Enter a number of GB, or 0 for unlimited."));
       return;
     }
     const bytes = gbToBytes(n);
     if (n > 0 && bytes === 0) {
-      setLimitError("That's too small to be a limit. Enter 0 for unlimited.");
+      setLimitError(t("That's too small to be a limit. Enter 0 for unlimited."));
       return;
     }
     setLimitError("");
@@ -451,7 +456,7 @@ export function InstanceSettingsTab() {
       mutate("/instance/settings", updated, { revalidate: false });
       flashLimitSaved();
     } catch (err: unknown) {
-      setLimitError(err instanceof Error ? err.message : "Failed to save");
+      setLimitError(err instanceof Error ? err.message : t("Failed to save"));
     } finally {
       limitInFlight.current = false;
       setLimitSaving(false);
@@ -461,14 +466,14 @@ export function InstanceSettingsTab() {
   return (
     <div className="space-y-8 max-w-md">
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-text-primary">Instance storage</h3>
+        <h3 className="text-sm font-semibold text-text-primary">{t("Instance storage")}</h3>
         {data && (
           <StorageUsage used={data.storage_used_bytes} limit={data.storage_limit_bytes} variant="panel" />
         )}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <label htmlFor="storage-limit-gb" className="text-sm font-medium text-text-secondary">
-              Storage limit (GB)
+              {t("Storage limit (GB)")}
             </label>
             {limitSaved && <SavedMark />}
           </div>
@@ -489,17 +494,17 @@ export function InstanceSettingsTab() {
           {limitError ? (
             <p className="text-xs text-status-error">{limitError}</p>
           ) : (
-            <p className="text-xs text-text-tertiary">Enter 0 for unlimited.</p>
+            <p className="text-xs text-text-tertiary">{t("Enter 0 for unlimited.")}</p>
           )}
         </div>
       </section>
 
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-text-primary">Uploads</h3>
+        <h3 className="text-sm font-semibold text-text-primary">{t("Uploads")}</h3>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <label htmlFor="upload-part-size-mode" className="text-sm font-medium text-text-secondary">
-              Upload part size
+              {t("Upload part size")}
             </label>
             {partSaved && <SavedMark />}
           </div>
@@ -514,7 +519,7 @@ export function InstanceSettingsTab() {
             >
               {(Object.keys(PART_SIZE_MODE_LABELS) as PartSizeMode[]).map((mode) => (
                 <option key={mode} value={mode}>
-                  {PART_SIZE_MODE_LABELS[mode]}
+                  {t(PART_SIZE_MODE_LABELS[mode])}
                 </option>
               ))}
             </select>
@@ -525,14 +530,14 @@ export function InstanceSettingsTab() {
               <p className="text-xs text-status-error">{partError}</p>
             ) : (
               <p className="text-xs text-text-tertiary">
-                Sized from each file: 10 MB parts, larger for big files so they finish quickly.
+                {t("Sized from each file: 10 MB parts, larger for big files so they finish quickly.")}
               </p>
             ))}
         </div>
         {partMode === "fixed" && (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="upload-part-size-mb" className="text-sm font-medium text-text-secondary">
-              Part size (MB)
+              {t("Part size (MB)")}
             </label>
             <Input
               id="upload-part-size-mb"
@@ -551,8 +556,7 @@ export function InstanceSettingsTab() {
               <p className="text-xs text-status-error">{partError}</p>
             ) : (
               <p className="text-xs text-text-tertiary">
-                Between {MIN_PART_MB} and {MAX_PART_MB} MB. Files that would need more than 10,000
-                parts are refused.
+                {t("Between")} {MIN_PART_MB} {t("and")} {MAX_PART_MB} {t("MB. Files that would need more than 10,000 parts are refused.")}
               </p>
             )}
           </div>
@@ -560,7 +564,7 @@ export function InstanceSettingsTab() {
       </section>
 
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-text-primary">File types</h3>
+        <h3 className="text-sm font-semibold text-text-primary">{t("File types")}</h3>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <label
@@ -577,7 +581,7 @@ export function InstanceSettingsTab() {
                 aria-describedby="allow-non-media-uploads-help"
                 className="h-4 w-4 cursor-pointer rounded border-border accent-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-border-focus disabled:cursor-not-allowed disabled:opacity-50"
               />
-              Allow non-media file types
+              {t("Allow non-media file types")}
             </label>
             {nonMediaSaved && <SavedMark />}
           </div>
@@ -585,24 +589,22 @@ export function InstanceSettingsTab() {
             <p className="text-xs text-status-error">{nonMediaError}</p>
           ) : (
             <p id="allow-non-media-uploads-help" className="text-xs text-text-tertiary">
-              Lets people upload any file, such as a ZIP archive, a PDF or a project file. Only
-              images, audio and video are transcoded and get a preview. Every other file is stored
-              as uploaded, and people download it to open it. Files already uploaded stay when
-              this is turned off.
+              {t("Lets people upload any file, such as a ZIP archive, a PDF or a project file. Only images, audio and video are transcoded and get a preview. Every other file is stored as uploaded, and people download it to open it. Files already uploaded stay when this is turned off.")}
             </p>
           )}
         </div>
       </section>
 
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-text-primary">Review streams</h3>
+        <h3 className="text-sm font-semibold text-text-primary">{t("Review streams")}</h3>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             {/* Value in the label, which is where this app puts a slider's
                 readout. The label row carries the Saved mark like every other
                 control in this tab. */}
             <label htmlFor="compression-level" className="text-sm font-medium text-text-secondary">
-              Compression: {compressionIsCustom ? "Custom (env)" : COMPRESSION_LABELS[compression]}
+              {t("Compression:")}{" "}
+              {compressionIsCustom ? t("Custom (env)") : t(COMPRESSION_LABELS[compression])}
             </label>
             {compressionSaved && <SavedMark />}
           </div>
@@ -618,7 +620,7 @@ export function InstanceSettingsTab() {
                "2", "3", "4" while dragging, and the name only lives in the
                label, which is not re-announced on a value change. */
             aria-valuetext={
-              compressionIsCustom ? "Custom (env)" : COMPRESSION_LABELS[compression]
+              compressionIsCustom ? t("Custom (env)") : t(COMPRESSION_LABELS[compression])
             }
             onChange={(e) => handleCompressionChange(Number(e.target.value))}
             /* Released, so there is nothing left to interrupt: save now rather
@@ -639,16 +641,12 @@ export function InstanceSettingsTab() {
             <p className="text-xs text-status-error">{compressionError}</p>
           ) : (
             <p className="text-xs text-text-tertiary">
-              How hard video review streams are compressed, from highest quality to
-              smallest files. Less compression means a cleaner picture in dark and
-              graded shots, and larger files. Applies to versions uploaded from now
-              on; videos already transcoded keep the streams they have.
+              {t("How hard video review streams are compressed, from highest quality to smallest files. Less compression means a cleaner picture in dark and graded shots, and larger files. Applies to versions uploaded from now on; videos already transcoded keep the streams they have.")}
             </p>
           )}
           {compressionIsCustom && (
             <p className="text-xs text-text-tertiary">
-              Currently set by TRANSCODER_CRF_OFFSET ({data?.compression_crf_offset}), which
-              is not one of the steps. Moving the slider overrides it.
+              {t("Currently set by TRANSCODER_CRF_OFFSET (")}{data?.compression_crf_offset}{t("), which is not one of the steps. Moving the slider overrides it.")}
             </p>
           )}
           {canResetCompression && (
@@ -661,18 +659,18 @@ export function InstanceSettingsTab() {
               onClick={() => void resetCompression()}
               className="mt-0.5 self-start rounded text-xs font-medium text-text-secondary transition-colors hover:text-text-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-border-focus"
             >
-              Use server default
+              {t("Use server default")}
             </button>
           )}
         </div>
       </section>
 
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-text-primary">Downloads</h3>
+        <h3 className="text-sm font-semibold text-text-primary">{t("Downloads")}</h3>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <label htmlFor="original-downloads" className="text-sm font-medium text-text-secondary">
-              Outside a project
+              {t("Outside a project")}
             </label>
             {originalsSaved && <SavedMark />}
           </div>
@@ -687,7 +685,7 @@ export function InstanceSettingsTab() {
             >
               {(Object.keys(ORIGINAL_DOWNLOADS_LABELS) as OriginalDownloads[]).map((value) => (
                 <option key={value} value={value}>
-                  {ORIGINAL_DOWNLOADS_LABELS[value]}
+                  {t(ORIGINAL_DOWNLOADS_LABELS[value])}
                 </option>
               ))}
             </select>
@@ -697,9 +695,7 @@ export function InstanceSettingsTab() {
             <p className="text-xs text-status-error">{originalsError}</p>
           ) : (
             <p className="text-xs text-text-tertiary">
-              What share-link visitors, visitors to a public project and people an asset is
-              shared with directly can download. Project members can always download the
-              original.
+              {t("What share-link visitors, visitors to a public project and people an asset is shared with directly can download. Project members can always download the original.")}
             </p>
           )}
         </div>
@@ -708,7 +704,7 @@ export function InstanceSettingsTab() {
       <ShareLinkDefaultsSection />
 
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-text-primary">Link previews</h3>
+        <h3 className="text-sm font-semibold text-text-primary">{t("Link previews")}</h3>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <label
@@ -725,7 +721,7 @@ export function InstanceSettingsTab() {
                 aria-describedby="share-preview-thumbnails-help"
                 className="h-4 w-4 cursor-pointer rounded border-border accent-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-border-focus disabled:cursor-not-allowed disabled:opacity-50"
               />
-              Show the asset&apos;s thumbnail in link previews
+              {t("Show the asset's thumbnail in link previews")}
             </label>
             {previewThumbsSaved && <SavedMark />}
           </div>
@@ -733,21 +729,18 @@ export function InstanceSettingsTab() {
             <p className="text-xs text-status-error">{previewThumbsError}</p>
           ) : (
             <p id="share-preview-thumbnails-help" className="text-xs text-text-tertiary">
-              When a share link to a video or image is pasted into a chat app or on social media,
-              its preview shows that asset&apos;s thumbnail. The app fetches the picture and may
-              keep a copy. Turned off, or for a folder or project link, the preview shows the
-              project logo. Links with a password or a sign-in never show either.
+              {t("When a share link to a video or image is pasted into a chat app or on social media, its preview shows that asset's thumbnail. The app fetches the picture and may keep a copy. Turned off, or for a folder or project link, the preview shows the project logo. Links with a password or a sign-in never show either.")}
             </p>
           )}
         </div>
       </section>
 
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-text-primary">Sign-in</h3>
+        <h3 className="text-sm font-semibold text-text-primary">{t("Sign-in")}</h3>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <label htmlFor="default-login-mode" className="text-sm font-medium text-text-secondary">
-              Default sign-in method
+              {t("Default sign-in method")}
             </label>
             {modeSaved && <SavedMark />}
           </div>
@@ -762,7 +755,7 @@ export function InstanceSettingsTab() {
             >
               {(Object.keys(LOGIN_MODE_LABELS) as LoginMode[]).map((mode) => (
                 <option key={mode} value={mode}>
-                  {LOGIN_MODE_LABELS[mode]}
+                  {t(LOGIN_MODE_LABELS[mode])}
                 </option>
               ))}
             </select>
@@ -772,7 +765,7 @@ export function InstanceSettingsTab() {
             <p className="text-xs text-status-error">{modeError}</p>
           ) : (
             <p className="text-xs text-text-tertiary">
-              What the sign-in page shows first. People can still switch to the other method.
+              {t("What the sign-in page shows first. People can still switch to the other method.")}
             </p>
           )}
         </div>

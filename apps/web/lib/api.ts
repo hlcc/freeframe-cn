@@ -1,6 +1,7 @@
 import { getAccessToken, refreshAccessToken, withCookieMutation } from './auth'
 import { API_URL, usesRefreshCookie, webClientHeaders } from './auth-transport'
 import { subjectOf } from './upload-owner'
+import { tNow } from '@/i18n'
 
 // Serialize the requests that can set the refresh cookie with refresh/logout.
 const COOKIE_ISSUERS = new Set(['/auth/login', '/auth/verify-magic-code', '/auth/accept-invite',
@@ -78,7 +79,7 @@ async function toApiError(
       } else if (Array.isArray(raw) && joinValidationMessages) {
         // FastAPI validation errors: [{loc: [...], msg: "...", type: "..."}]
         detail = raw
-          .map((e: { msg?: string; loc?: string[] }) => e.msg || 'Validation error')
+          .map((e: { msg?: string; loc?: string[] }) => e.msg || tNow('Validation error'))
           .join('; ')
       } else if (typeof raw.code === 'string' && typeof raw.message === 'string') {
         detail = raw.message
@@ -93,7 +94,7 @@ async function toApiError(
     // ignore parse errors; use statusText as fallback
   }
   const apiMissing = response.status === 404 && !hasDetail
-  return new ApiError(response.status, apiMissing ? API_MISSING_MESSAGE : detail, {
+  return new ApiError(response.status, apiMissing ? tNow(API_MISSING_MESSAGE) : detail, {
     code,
     retryAfter: retryAfter ?? retryAfterFromHeader(response),
     apiMissing: apiMissing || undefined,

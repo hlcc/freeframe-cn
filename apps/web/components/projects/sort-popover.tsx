@@ -5,6 +5,7 @@ import * as Popover from '@radix-ui/react-popover'
 import { ArrowUpDown, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useViewStore, type SortKey, type SortDirection } from '@/stores/view-store'
+import { useT } from '@/i18n'
 
 export interface SortOption<K extends string> {
   value: K
@@ -54,6 +55,7 @@ export function SortPopoverView<K extends string>({
   onSortKeyChange: (key: K) => void
   onToggleDirection: () => void
 }) {
+  const t = useT()
   const activeLabel = options.find((o) => o.value === sortKey)?.label ?? options[0]?.label
 
   return (
@@ -61,8 +63,8 @@ export function SortPopoverView<K extends string>({
       <Popover.Trigger asChild>
         <button className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary hover:bg-white/5 transition-colors">
           <ArrowUpDown className="h-4 w-4" />
-          <span>Sorted by</span>
-          <span className="text-text-primary font-medium">{activeLabel}</span>
+          <span>{t("Sorted by")}</span>
+          <span className="text-text-primary font-medium">{activeLabel && t(activeLabel)}</span>
         </button>
       </Popover.Trigger>
 
@@ -96,10 +98,10 @@ export function SortPopoverView<K extends string>({
               <span className="w-4 shrink-0">
                 {sortKey === opt.value && <Check className="h-3.5 w-3.5" />}
               </span>
-              {opt.label}
+              {t(opt.label)}
               {sortKey === opt.value && (
                 <span className="ml-auto text-xs text-text-tertiary">
-                  {(opt.directionLabels ?? alphabeticalDirectionLabels)[sortDirection]}
+                  {t((opt.directionLabels ?? alphabeticalDirectionLabels)[sortDirection])}
                 </span>
               )}
             </button>

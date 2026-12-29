@@ -44,6 +44,7 @@ import {
   SHARE_PASSWORD_TOO_LONG,
   sharePasswordTooLong,
 } from "@/lib/share-password";
+import { useT } from '@/i18n'
 
 // ─── Shared hook for share link data + mutations ────────────────────────────
 
@@ -165,6 +166,7 @@ interface InvitedUser {
 }
 
 function ShareUserSearch({ shareLink }: { shareLink: ShareLink }) {
+  const t = useT()
   const [query, setQuery] = React.useState("");
   const [suggestions, setSuggestions] = React.useState<UserSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = React.useState(false);
@@ -336,7 +338,7 @@ function ShareUserSearch({ shareLink }: { shareLink: ShareLink }) {
             inviteByEmail(query.trim());
           }
         }}
-        placeholder="Send to name or email"
+        placeholder={t("Send to name or email")}
         disabled={sending}
         className="w-full rounded-md border border-border bg-bg-tertiary px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary outline-none focus:border-accent/50"
       />
@@ -369,10 +371,10 @@ function ShareUserSearch({ shareLink }: { shareLink: ShareLink }) {
       )}
 
       {/* Success message */}
-      {sent && <p className="text-2xs text-green-400 mt-1">Invited {sent}</p>}
+      {sent && <p className="text-2xs text-green-400 mt-1">{t("Invited")} {sent}</p>}
       {!sent && !invitedUsers.length && (
         <p className="text-2xs text-text-tertiary mt-1">
-          Type to search users or enter email
+          {t("Type to search users or enter email")}
         </p>
       )}
 
@@ -395,7 +397,7 @@ function ShareUserSearch({ shareLink }: { shareLink: ShareLink }) {
                 </p>
               </div>
               <span className="text-2xs text-text-tertiary capitalize shrink-0">
-                {user.permission}
+                {t(user.permission)}
               </span>
               <button
                 onClick={async () => {
@@ -425,7 +427,7 @@ function ShareUserSearch({ shareLink }: { shareLink: ShareLink }) {
                   }
                 }}
                 className="text-text-tertiary hover:text-red-400 transition-colors shrink-0"
-                title="Remove access"
+                title={t("Remove access")}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -440,6 +442,7 @@ function ShareUserSearch({ shareLink }: { shareLink: ShareLink }) {
 // ─── Copy Button (small, inline) ────────────────────────────────────────────
 
 function CopyButton({ text, className }: { text: string; className?: string }) {
+  const t = useT()
   const [copied, setCopied] = React.useState(false);
 
   async function handleCopy() {
@@ -455,17 +458,17 @@ function CopyButton({ text, className }: { text: string; className?: string }) {
         "inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-text-secondary hover:bg-bg-hover hover:text-text-primary transition-colors",
         className,
       )}
-      title="Copy to clipboard"
+      title={t("Copy to clipboard")}
     >
       {copied ? (
         <>
           <Check className="h-3.5 w-3.5 text-green-400" />
-          <span>Copied!</span>
+          <span>{t("Copied!")}</span>
         </>
       ) : (
         <>
           <Copy className="h-3.5 w-3.5" />
-          <span>Copy</span>
+          <span>{t("Copy")}</span>
         </>
       )}
     </button>
@@ -475,6 +478,7 @@ function CopyButton({ text, className }: { text: string; className?: string }) {
 // ─── Copy Link Button (larger, for main content area) ────────────────────────
 
 function CopyLinkButton({ text }: { text: string }) {
+  const t = useT()
   const [copied, setCopied] = React.useState(false);
 
   async function handleCopy() {
@@ -496,12 +500,12 @@ function CopyLinkButton({ text }: { text: string }) {
       {copied ? (
         <>
           <Check className="h-4 w-4" />
-          Copied!
+          {t("Copied!")}
         </>
       ) : (
         <>
           <Copy className="h-4 w-4" />
-          Copy Link
+          {t("Copy Link")}
         </>
       )}
     </button>
@@ -531,6 +535,7 @@ export function ShareLinkContent({
   frontendUrl,
   onUpdate,
 }: ShareLinkContentProps) {
+  const t = useT()
   const { shareLink, immediateUpdate, appearance } = useShareLinkData(token);
 
   const [localTitle, setLocalTitle] = React.useState("");
@@ -705,7 +710,7 @@ export function ShareLinkContent({
       <div className="flex h-full items-center justify-center">
         <div className="flex items-center gap-2 text-text-tertiary">
           <div className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-500 border-t-transparent" />
-          <span className="text-sm">Loading...</span>
+          <span className="text-sm">{t("Loading...")}</span>
         </div>
       </div>
     );
@@ -720,7 +725,7 @@ export function ShareLinkContent({
           className="flex items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
-          All Share Links
+          {t("All Share Links")}
         </button>
 
         {/* Editable title */}
@@ -733,7 +738,7 @@ export function ShareLinkContent({
               immediateUpdate({ title: localTitle }).then(() => onUpdate?.());
             }
           }}
-          placeholder="Untitled Share Link"
+          placeholder={t("Untitled Share Link")}
           className="w-full bg-transparent text-2xl font-semibold text-text-primary placeholder:text-text-tertiary outline-none border-none focus:ring-0"
         />
 
@@ -746,7 +751,7 @@ export function ShareLinkContent({
               immediateUpdate({ description: localDescription || null });
             }
           }}
-          placeholder="Add a description..."
+          placeholder={t("Add a description...")}
           rows={2}
           className="w-full bg-transparent text-sm text-text-secondary placeholder:text-text-tertiary outline-none border-none resize-none focus:ring-0"
         />
@@ -757,7 +762,7 @@ export function ShareLinkContent({
           theme={previewTheme}
           accent={previewAccent}
           projectLogoUrl={previewLogo}
-          title={shareLink.title || "Untitled Share Link"}
+          title={shareLink.title || t("Untitled Share Link")}
           allowDownload={!!shareLink.allow_download}
           footer={previewFooter}
         >
@@ -767,8 +772,9 @@ export function ShareLinkContent({
               {previewFolders.length > 0 && (
                 <>
                   <span className="text-xs text-text-tertiary font-medium uppercase tracking-wider">
-                    {previewFolders.length}{" "}
-                    {previewFolders.length === 1 ? "Folder" : "Folders"}
+                    {previewFolders.length === 1
+                      ? t("1 Folder")
+                      : t("{{count}} Folders", { count: previewFolders.length })}
                   </span>
                   <div className={cn("grid gap-3", gridCols)}>
                     {previewFolders.map((folder) => (
@@ -797,8 +803,9 @@ export function ShareLinkContent({
                             {folder.name}
                           </p>
                           <p className="text-xs text-text-tertiary mt-0.5">
-                            {folder.item_count}{" "}
-                            {folder.item_count === 1 ? "Item" : "Items"}
+                            {folder.item_count === 1
+                              ? t("1 Item")
+                              : t("{{count}} Items", { count: folder.item_count })}
                           </p>
                         </div>
                       </div>
@@ -810,8 +817,11 @@ export function ShareLinkContent({
               {shownAssets.length > 0 && (
                 <>
                   <span className="text-xs text-text-tertiary font-medium uppercase tracking-wider">
-                    {Math.max(previewTotal, shownAssets.length)}{" "}
-                    {Math.max(previewTotal, shownAssets.length) === 1 ? "Asset" : "Assets"}
+                    {Math.max(previewTotal, shownAssets.length) === 1
+                      ? t("1 Asset")
+                      : t("{{count}} Assets", {
+                          count: Math.max(previewTotal, shownAssets.length),
+                        })}
                   </span>
                   {isGridLayout ? (
                     <div className={cn("grid gap-3", gridCols)}>
@@ -890,7 +900,7 @@ export function ShareLinkContent({
                 <Eye className="h-6 w-6 text-text-tertiary" />
               </div>
               <p className="text-sm font-medium text-text-primary">
-                No content yet
+                {t("No content yet")}
               </p>
             </div>
           )}
@@ -903,7 +913,7 @@ export function ShareLinkContent({
             className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-text-inverse hover:bg-accent/90 transition-colors"
           >
             <ExternalLink className="h-4 w-4" />
-            Open Share Link
+            {t("Open Share Link")}
           </button>
           <CopyLinkButton text={shareUrl} />
         </div>
@@ -915,6 +925,7 @@ export function ShareLinkContent({
 // ─── ShareLinkSettingsPanel (RIGHT panel) ───────────────────────────────────
 
 export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
+  const t = useT()
   const {
     shareLink,
     debouncedUpdate,
@@ -959,7 +970,7 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
       <div className="flex h-full items-center justify-center">
         <div className="flex items-center gap-2 text-text-tertiary">
           <div className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-500 border-t-transparent" />
-          <span className="text-sm">Loading...</span>
+          <span className="text-sm">{t("Loading...")}</span>
         </div>
       </div>
     );
@@ -980,7 +991,7 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
                 : "border-transparent text-text-tertiary hover:text-text-secondary",
             )}
           >
-            {tab}
+            {t(tab)}
           </button>
         ))}
       </div>
@@ -991,15 +1002,15 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
           <div>
             {/* Link Visibility */}
             <Section
-              title="Link Visibility"
+              title={t("Link Visibility")}
               icon={<Globe className="h-3.5 w-3.5" />}
             >
               <ToggleRow
-                label="Enabled"
+                label={t("Enabled")}
                 description={
                   shareLink.visibility === "secure"
-                    ? "Only invited users can access"
-                    : "Anyone with the link can access"
+                    ? t("Only invited users can access")
+                    : t("Anyone with the link can access")
                 }
                 checked={shareLink.is_enabled}
                 onCheckedChange={(checked) =>
@@ -1019,13 +1030,13 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
                   }
                   className="rounded-full border border-border bg-bg-tertiary px-2.5 py-1 text-2xs font-medium text-text-primary outline-none cursor-pointer [color-scheme:auto]"
                 >
-                  <option value="public">🌐 Public</option>
-                  <option value="secure">🔒 Secure</option>
+                  <option value="public">{t("🌐 Public")}</option>
+                  <option value="secure">{t("🔒 Secure")}</option>
                 </select>
               </div>
               {shareLink.visibility === "secure" && (
                 <p className="text-2xs text-text-tertiary mt-1">
-                  Only project members and people you invite can view this link.
+                  {t("Only project members and people you invite can view this link.")}
                 </p>
               )}
               {/* Send to name or email */}
@@ -1034,36 +1045,36 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
 
             {/* Permissions */}
             <Section
-              title="Permissions"
+              title={t("Permissions")}
               icon={<MessageSquare className="h-3.5 w-3.5" />}
             >
               <ToggleRow
-                label="Comments"
-                description="Allow viewers to leave comments"
+                label={t("Comments")}
+                description={t("Allow viewers to leave comments")}
                 checked={togglesFrom(shareLink.permission).comments}
                 onCheckedChange={(checked) =>
                   immediateUpdate({ permission: permissionForComments(checked) })
                 }
               />
               <ToggleRow
-                label="Allow approvals"
-                description="Let viewers approve, ask for changes or reject"
+                label={t("Allow approvals")}
+                description={t("Let viewers approve, ask for changes or reject")}
                 checked={togglesFrom(shareLink.permission).approvals}
                 onCheckedChange={(checked) =>
                   immediateUpdate({ permission: permissionForApprovals(checked) })
                 }
               />
               <ToggleRow
-                label="Downloads"
-                description="Allow viewers to download files"
+                label={t("Downloads")}
+                description={t("Allow viewers to download files")}
                 checked={shareLink.allow_download}
                 onCheckedChange={(checked) =>
                   immediateUpdate({ allow_download: checked })
                 }
               />
               <ToggleRow
-                label="Show all versions"
-                description="Display version history"
+                label={t("Show all versions")}
+                description={t("Display version history")}
                 checked={shareLink.show_versions}
                 onCheckedChange={(checked) =>
                   immediateUpdate({ show_versions: checked })
@@ -1072,13 +1083,13 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
             </Section>
 
             {/* Security */}
-            <Section title="Security" icon={<Lock className="h-3.5 w-3.5" />}>
+            <Section title={t("Security")} icon={<Lock className="h-3.5 w-3.5" />}>
               <ToggleRow
-                label="Passphrase"
+                label={t("Passphrase")}
                 description={
                   passwordEnabled
-                    ? "Password required to access"
-                    : "Require a password to access"
+                    ? t("Password required to access")
+                    : t("Require a password to access")
                 }
                 checked={passwordEnabled}
                 onCheckedChange={(checked) => {
@@ -1093,7 +1104,7 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
                 }}
               />
               {passwordEnabled && passwordHidden && (
-                <p className="text-xs text-text-tertiary">Password set</p>
+                <p className="text-xs text-text-tertiary">{t("Password set")}</p>
               )}
               {passwordEnabled && (
                 <div className="relative">
@@ -1119,15 +1130,15 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
                     aria-invalid={passwordTooLong || undefined}
                     placeholder={
                       passwordHidden
-                        ? "Type a new passphrase to replace it"
-                        : "Enter passphrase"
+                        ? t("Type a new passphrase to replace it")
+                        : t("Enter passphrase")
                     }
                     className="w-full rounded-md border border-border bg-bg-tertiary px-3 py-2 pr-12 text-sm text-text-primary placeholder:text-text-tertiary outline-none focus:border-accent/50"
                   />
                   <button
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-primary transition-colors"
-                    title={showPassword ? "Hide password" : "Show password"}
+                    title={showPassword ? t("Hide password") : t("Show password")}
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -1139,17 +1150,19 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
               )}
               {passwordEnabled && passwordTooLong && (
                 <p role="alert" className="text-xs text-status-error">
-                  {SHARE_PASSWORD_TOO_LONG}
+                  {t(SHARE_PASSWORD_TOO_LONG)}
                 </p>
               )}
 
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm text-text-primary">Expiration</p>
+                  <p className="text-sm text-text-primary">{t("Expiration")}</p>
                   <p className="text-xs text-text-tertiary mt-0.5">
                     {shareLink.expires_at
-                      ? `Expires ${new Date(shareLink.expires_at).toLocaleDateString()}`
-                      : "Not set"}
+                      ? t("Expires {{date}}", {
+                          date: new Date(shareLink.expires_at).toLocaleDateString(),
+                        })
+                      : t("Not set")}
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -1169,8 +1182,8 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
               </div>
 
               <ToggleRow
-                label="Watermark"
-                description="Overlay watermark on content"
+                label={t("Watermark")}
+                description={t("Overlay watermark on content")}
                 checked={shareLink.show_watermark}
                 onCheckedChange={(checked) =>
                   immediateUpdate({ show_watermark: checked })
@@ -1182,7 +1195,7 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
                 current-view copy: editing a saved link, there is no folder view
                 on screen to copy from. An asset link gets only theme and accent. */}
             <Section
-              title="Appearance"
+              title={t("Appearance")}
               icon={<Paintbrush className="h-3.5 w-3.5" />}
               defaultOpen={false}
             >
@@ -1205,7 +1218,7 @@ export function ShareLinkSettingsPanel({ token }: ShareLinkSettingsPanelProps) {
           className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-text-inverse hover:bg-accent/90 transition-colors"
         >
           <ExternalLink className="h-4 w-4" />
-          Open Share Link
+          {t("Open Share Link")}
         </button>
         <CopyLinkButton text={shareUrl} />
       </div>

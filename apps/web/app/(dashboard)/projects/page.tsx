@@ -33,6 +33,7 @@ import { sortProjects } from "@/lib/project-sort";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useProjectsViewReady } from "@/hooks/use-projects-view-ready";
 import type { Project, ProjectType } from "@/types";
+import { intlLocale, useI18n, useT } from '@/i18n'
 
 const projectGridColsMap: Record<CardSize, string> = {
   S: "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8",
@@ -55,18 +56,21 @@ function ProjectListRow({
   showRole?: boolean;
   isOwner?: boolean;
 }) {
+  const t = useT()
+  const { locale } = useI18n()
+  const intl = intlLocale(locale)
   // The card's menu, on right-click: a list row has no ⋯ button.
   const { items: menuItems } = useProjectMenu(project, { isOwner });
   const roleName =
     project.role === "owner"
-      ? "Owner"
+      ? t("Owner")
       : project.role === "editor"
-        ? "Editor"
+        ? t("Editor")
         : project.role === "reviewer"
-          ? "Reviewer"
+          ? t("Reviewer")
           : project.role === "viewer"
-            ? "Viewer"
-            : "Member";
+            ? t("Viewer")
+            : t("Member");
 
   return (
     <>
@@ -85,8 +89,8 @@ function ProjectListRow({
         </span>
         <span className="text-2xs text-text-tertiary">
           {(project.asset_count ?? 0) > 0
-            ? `${project.asset_count} item${(project.asset_count ?? 0) !== 1 ? "s" : ""} · ${formatBytes(project.storage_bytes ?? 0)}`
-            : "No assets yet"}
+            ? `${(project.asset_count ?? 0) !== 1 ? t("{{count}} items", { count: project.asset_count ?? 0 }) : t("1 item")} · ${formatBytes(project.storage_bytes ?? 0)}`
+            : t("No assets yet")}
         </span>
       </div>
       <div className="hidden sm:flex items-center gap-1.5 text-xs text-text-tertiary">
@@ -94,7 +98,7 @@ function ProjectListRow({
         {project.member_count ?? 1}
       </div>
       <span className="hidden md:block text-xs text-text-tertiary w-28">
-        {new Date(project.created_at).toLocaleDateString("en-US", {
+        {new Date(project.created_at).toLocaleDateString(intl, {
           month: "short",
           day: "numeric",
           year: "numeric",
@@ -147,6 +151,7 @@ function ProjectSection({
   showRole?: boolean;
   userId?: string;
 }) {
+  const t = useT()
   if (projects.length === 0 && !showNewButton) {
     return null;
   }
@@ -171,10 +176,10 @@ function ProjectSection({
           </div>
           <div className="text-left">
             <p className="text-sm font-medium text-text-primary">
-              Create your first project
+              {t("Create your first project")}
             </p>
             <p className="text-xs text-text-tertiary mt-0.5">
-              Organize and review your media assets
+              {t("Organize and review your media assets")}
             </p>
           </div>
         </button>
@@ -198,7 +203,7 @@ function ProjectSection({
                 <Plus className="h-5 w-5" />
               </div>
               <span className="text-sm text-text-secondary group-hover:text-text-primary transition-colors">
-                New Project
+                {t("New Project")}
               </span>
             </button>
           )}
@@ -221,7 +226,7 @@ function ProjectSection({
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-border text-text-tertiary">
                 <Plus className="h-3.5 w-3.5" />
               </div>
-              <span className="text-sm text-text-secondary">New Project</span>
+              <span className="text-sm text-text-secondary">{t("New Project")}</span>
             </button>
           )}
         </div>
@@ -231,7 +236,8 @@ function ProjectSection({
 }
 
 export default function ProjectsPage() {
-  usePageTitle("Projects");
+  const t = useT()
+  usePageTitle(t("Projects"));
   const router = useRouter();
   const { user, isSuperAdmin } = useAuthStore();
   const {
@@ -300,7 +306,7 @@ export default function ProjectsPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) {
-      setFormError("Project name is required.");
+      setFormError(t("Project name is required."));
       return;
     }
     setIsCreating(true);
@@ -317,7 +323,7 @@ export default function ProjectsPage() {
       router.push(`/projects/${created.id}`);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Failed to create project";
+        err instanceof Error ? err.message : t("Failed to create project");
       setFormError(message);
     } finally {
       setIsCreating(false);
@@ -333,11 +339,13 @@ export default function ProjectsPage() {
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div>
           <h1 className="flex h-8 items-center text-lg font-semibold text-text-primary">
-            Projects
+            {t("Projects")}
           </h1>
           {projects && projects.length > 0 && (
             <p className="mt-0.5 text-sm text-text-tertiary">
-              {projects.length} project{projects.length !== 1 ? "s" : ""}
+              {projects.length === 1
+                ? t("1 project")
+                : t("{{count}} projects", { count: projects.length })}
             </p>
           )}
         </div>
@@ -357,12 +365,12 @@ export default function ProjectsPage() {
               <div className="h-4 w-px bg-border mx-0.5" />
               {/* The same segmented control the appearance popovers use. */}
               <Segment<"mine" | "all">
-                label="Which projects"
+                label={t("Which projects")}
                 value={scope}
                 onChange={setScope}
                 options={[
-                  { value: "mine", label: "Mine" },
-                  { value: "all", label: "All projects" },
+                  { value: "mine", label: t("Mine") },
+                  { value: "all", label: t("All projects") },
                 ]}
               />
             </>
@@ -380,7 +388,7 @@ export default function ProjectsPage() {
             <Dialog.Trigger asChild>
               <Button size="sm">
                 <Plus className="h-4 w-4" />
-                New Project
+                {t("New Project")}
               </Button>
             </Dialog.Trigger>
 
@@ -392,17 +400,17 @@ export default function ProjectsPage() {
                 </Dialog.Close>
 
                 <Dialog.Title className="text-base font-semibold text-text-primary">
-                  New Project
+                  {t("New Project")}
                 </Dialog.Title>
                 <Dialog.Description className="mt-1 text-sm text-text-secondary">
-                  Create a new project to organize your assets.
+                  {t("Create a new project to organize your assets.")}
                 </Dialog.Description>
 
                 <form onSubmit={handleCreate} className="mt-5 space-y-4">
                   <Input
-                    label="Project name"
+                    label={t("Project name")}
                     maxLength={255}
-                    placeholder="e.g. Brand Campaign 2025"
+                    placeholder={t("e.g. Brand Campaign 2025")}
                     value={form.name}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, name: e.target.value }))
@@ -412,11 +420,11 @@ export default function ProjectsPage() {
 
                   <div className="flex flex-col gap-1.5">
                     <label className="text-sm font-medium text-text-secondary">
-                      Description
+                      {t("Description")}
                     </label>
                     <textarea
                       rows={2}
-                      placeholder="Optional description..."
+                      placeholder={t("Optional description...")}
                       value={form.description}
                       onChange={(e) =>
                         setForm((f) => ({ ...f, description: e.target.value }))
@@ -432,11 +440,11 @@ export default function ProjectsPage() {
                   <div className="flex justify-end gap-2 pt-2">
                     <Dialog.Close asChild>
                       <Button type="button" variant="secondary" size="sm">
-                        Cancel
+                        {t("Cancel")}
                       </Button>
                     </Dialog.Close>
                     <Button type="submit" size="sm" loading={isCreating}>
-                      Create project
+                      {t("Create project")}
                     </Button>
                   </div>
                 </form>
@@ -484,10 +492,10 @@ export default function ProjectsPage() {
         <div className="rounded-xl border border-border bg-bg-secondary">
           <EmptyState
             icon={FolderOpen}
-            title="No projects yet"
-            description="Create your first project to start organizing assets."
+            title={t("No projects yet")}
+            description={t("Create your first project to start organizing assets.")}
             action={{
-              label: "New Project",
+              label: t("New Project"),
               onClick: () => setDialogOpen(true),
             }}
           />
@@ -499,33 +507,33 @@ export default function ProjectsPage() {
             // signed-in admin has a relationship with, so the three
             // relationship sections would leave them in no section at all.
             <ProjectSection
-              title="All projects on this instance"
+              title={t("All projects on this instance")}
               icon={<Shield className="h-4 w-4 text-text-tertiary" />}
               projects={sortedProjects}
               viewMode={viewMode}
               cardSize={cardSize}
               showCardInfo={showCardInfo}
-              emptyMessage="This instance has no projects yet."
+              emptyMessage={t("This instance has no projects yet.")}
               showRole
               userId={user?.id}
             />
           ) : (
             <>
               <ProjectSection
-                title="My Projects"
+                title={t("My Projects")}
                 icon={<FolderOpen className="h-4 w-4 text-text-tertiary" />}
                 projects={myProjects}
                 viewMode={viewMode}
                 cardSize={cardSize}
                 showCardInfo={showCardInfo}
-                emptyMessage="You haven't created any projects yet."
+                emptyMessage={t("You haven't created any projects yet.")}
                 onNewProject={() => setDialogOpen(true)}
                 showNewButton
                 userId={user?.id}
               />
               {sharedProjects.length > 0 && (
                 <ProjectSection
-                  title="Shared with Me"
+                  title={t("Shared with Me")}
                   icon={<Share2 className="h-4 w-4 text-text-tertiary" />}
                   projects={sharedProjects}
                   viewMode={viewMode}
@@ -538,7 +546,7 @@ export default function ProjectsPage() {
               )}
               {publicProjects.length > 0 && (
                 <ProjectSection
-                  title="Public Projects"
+                  title={t("Public Projects")}
                   icon={<Globe className="h-4 w-4 text-text-tertiary" />}
                   projects={publicProjects}
                   viewMode={viewMode}

@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { readGuestIdentity, shareRequest } from "@/lib/share-request";
 import { useReviewStore } from "@/stores/review-store";
 import type { AssetResponse, AssetVersion, Comment } from "@/types";
+import { tNow } from "@/i18n";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -125,7 +126,7 @@ export function ReviewProvider({
         // Build pseudo asset from available data
         data = {
           id: assetId,
-          name: streamData?.name || "Asset",
+          name: streamData?.name || tNow("Asset"),
           description: null,
           asset_type: streamData?.asset_type || "image",
           status: "in_review",
@@ -231,7 +232,7 @@ export function ReviewProvider({
       }
     } catch (err) {
       if (!mountedRef.current) return;
-      setError(err instanceof Error ? err.message : "Failed to load asset");
+      setError(err instanceof Error ? err.message : tNow("Failed to load asset"));
     }
   }, [assetId, shareToken, shareSessionParam, setCurrentAsset, setCurrentVersion]);
 
@@ -383,7 +384,7 @@ export function ReviewProvider({
         } catch (err) {
           const failure = err as { status?: unknown; detail?: unknown } | null;
           if (typeof failure?.status === "number" && typeof failure.detail !== "string") {
-            throw Object.assign(new Error("Failed to post comment"), { status: failure.status });
+            throw Object.assign(new Error(tNow("Failed to post comment")), { status: failure.status });
           }
           throw err;
         }

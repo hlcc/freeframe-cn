@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { FileTypeIcon } from '@/components/shared/file-type-icon'
 import { FILE_KIND_LABELS, fileExtension, fileKindFor } from '@/lib/file-kinds'
 import { cn, formatBytes } from '@/lib/utils'
+import { useT } from '@/i18n'
 
 export interface FileViewerProps {
   /** The name shown: the uploaded file's own name where it is known, else the asset's. */
@@ -29,11 +30,12 @@ export interface FileViewerProps {
 }
 
 export function FileViewer({ name, fileName, mimeType, sizeBytes, onDownload, className }: FileViewerProps) {
+  const t = useT()
   const [busy, setBusy] = React.useState(false)
   const kind = fileKindFor(fileName, mimeType)
   const extension = fileExtension(fileName)
   const details = [
-    FILE_KIND_LABELS[kind],
+    t(FILE_KIND_LABELS[kind]),
     extension ? extension.toUpperCase() : null,
     sizeBytes != null && sizeBytes > 0 ? formatBytes(sizeBytes) : null,
   ].filter((part, i, all) => part && all.indexOf(part) === i)
@@ -62,12 +64,12 @@ export function FileViewer({ name, fileName, mimeType, sizeBytes, onDownload, cl
           <p className="mt-1 text-xs text-text-tertiary">{details.join(' · ')}</p>
         </div>
         <p className="text-xs text-text-tertiary">
-          This file has no preview.{onDownload ? ' Download it to open it.' : ''}
+          {t("This file has no preview.")}{onDownload ? ` ${t("Download it to open it.")}` : ''}
         </p>
         {onDownload && (
           <Button size="sm" onClick={() => void download()} loading={busy}>
             {!busy && <Download className="h-4 w-4" />}
-            Download
+            {t("Download")}
           </Button>
         )}
       </div>

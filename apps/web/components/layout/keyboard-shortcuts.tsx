@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Keyboard, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -82,6 +83,7 @@ export function KeyboardShortcuts({
   onOpenChange,
   standalone = false,
 }: KeyboardShortcutsProps) {
+  const t = useT()
   const [internalOpen, setInternalOpen] = React.useState(false)
 
   const isOpen = standalone ? internalOpen : (controlledOpen ?? false)
@@ -133,13 +135,13 @@ export function KeyboardShortcuts({
             <div className="flex items-center gap-2">
               <Keyboard className="h-5 w-5 text-text-tertiary" />
               <Dialog.Title className="text-base font-semibold text-text-primary">
-                Keyboard Shortcuts
+                {t("Keyboard Shortcuts")}
               </Dialog.Title>
             </div>
             <Dialog.Close asChild>
               <button className="rounded-md p-1 text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-primary">
                 <X className="h-4 w-4" />
-                <span className="sr-only">Close</span>
+                <span className="sr-only">{t("Close")}</span>
               </button>
             </Dialog.Close>
           </div>
@@ -148,9 +150,9 @@ export function KeyboardShortcuts({
           <div className="flex-1 overflow-y-auto px-6 py-4">
             <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
               {SHORTCUT_GROUPS.map((group) => (
-                <div key={group.title} className="space-y-3">
+                <div key={t(group.title)} className="space-y-3">
                   <h3 className="text-2xs font-medium uppercase tracking-wider text-text-tertiary">
-                    {group.title}
+                    {t(group.title)}
                   </h3>
                   <div className="space-y-2">
                     {group.items.map((item, idx) => (
@@ -159,7 +161,7 @@ export function KeyboardShortcuts({
                         className="flex items-center justify-between gap-4"
                       >
                         <span className="text-sm text-text-secondary">
-                          {item.label}
+                          {t(item.label)}
                         </span>
                         <div className="flex shrink-0 items-center gap-1">
                           {item.keys.map((key, ki) => (
@@ -177,11 +179,11 @@ export function KeyboardShortcuts({
           {/* Footer hint */}
           <div className="border-t border-border px-6 py-3">
             <p className="text-2xs text-text-tertiary">
-              Press{' '}
+              {t("Press")}{' '}
               <kbd className="rounded border border-border px-1 py-0.5 font-mono text-2xs">
                 ?
               </kbd>{' '}
-              anytime to toggle this panel
+              {t("anytime to toggle this panel")}
             </p>
           </div>
         </Dialog.Content>

@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { isLeaveGuardSuppressed } from '@/lib/auth'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useT } from '@/i18n'
 
 /** An in-app link's target, as the router takes it, or null for one to leave alone. */
 function inAppTarget(e: MouseEvent): string | null {
@@ -36,6 +37,7 @@ function inAppTarget(e: MouseEvent): string | null {
  * Returns the dialog for the caller to render.
  */
 export function useUnsavedChangesGuard(dirty: boolean): React.ReactNode {
+  const t = useT()
   const router = useRouter()
   const [pendingHref, setPendingHref] = React.useState<string | null>(null)
 
@@ -69,10 +71,10 @@ export function useUnsavedChangesGuard(dirty: boolean): React.ReactNode {
       onOpenChange={(open) => {
         if (!open) setPendingHref(null)
       }}
-      title="Leave without saving?"
-      description="Your changes on this page have not been saved. They are lost if you leave now."
-      confirmLabel="Leave"
-      cancelLabel="Stay"
+      title={t('Leave without saving?')}
+      description={t('Your changes on this page have not been saved. They are lost if you leave now.')}
+      confirmLabel={t('Leave')}
+      cancelLabel={t('Stay')}
       variant="danger"
       onConfirm={() => {
         if (pendingHref) router.push(pendingHref)

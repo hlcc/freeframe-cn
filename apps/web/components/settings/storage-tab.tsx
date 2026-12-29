@@ -24,6 +24,7 @@ import type {
   StorageProjectFiles,
   TrashOverview,
 } from "@/types";
+import { useI18n, useT, type TranslateFn } from '@/i18n'
 
 /**
  * What takes up the instance's storage, and the two ways to get it back.
@@ -44,8 +45,9 @@ function share(bytes: number, max: number): number {
   return max > 0 ? (bytes / max) * 100 : 0;
 }
 
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+/** A count phrase whose English singular and plural are separate dictionary keys. */
+function countPhrase(t: TranslateFn, n: number, one: string, many: string): string {
+  return n === 1 ? t(one) : t(many, { n });
 }
 
 /** Everything currently ticked, across the three levels a selection can span. */
@@ -138,13 +140,14 @@ function VersionRows({
   selection: Selection;
   onToggle: (level: keyof Selection, id: string) => void;
 }) {
+  const t = useT()
   const largest = files.assets[0]?.total_bytes ?? 0;
   const [open, setOpen] = React.useState<Set<string>>(new Set());
 
   if (files.assets.length === 0) {
     return (
       <p className="px-4 py-2 text-xs text-text-tertiary">
-        Nothing stored in this project.
+        {t("Nothing stored in this project.")}
       </p>
     );
   }
@@ -161,7 +164,7 @@ function VersionRows({
               <Checkbox
                 checked={assetChosen}
                 onChange={() => onToggle("assets", asset.asset_id)}
-                label={`Select ${asset.name}`}
+                label={t("Select {{name}}", { name: asset.name })}
               />
               <button
                 type="button"
@@ -182,7 +185,10 @@ function VersionRows({
               <span className="w-[22%] shrink-0">
                 <StorageBar
                   pct={share(asset.total_bytes, largest)}
-                  label={`${asset.name}: ${formatBytes(asset.total_bytes)}`}
+                  label={t("{{name}}: {{size}}", {
+                    name: asset.name,
+                    size: formatBytes(asset.total_bytes),
+                  })}
                 />
               </span>
               <span className="w-24 shrink-0">
@@ -211,23 +217,29 @@ function VersionRows({
                         checked={selection.versions.has(v.version_id) || assetChosen}
                         disabled={locked || assetChosen}
                         onChange={() => onToggle("versions", v.version_id)}
-                        label={`Select version ${v.version_number} of ${asset.name}`}
+                        label={t("Select version {{number}} of {{name}}", {
+                          number: v.version_number,
+                          name: asset.name,
+                        })}
                       />
                       <span className="min-w-0 flex-1 truncate text-xs text-text-secondary">
-                        Version {v.version_number}
+                        {t("Version")} {v.version_number}
                         {locked && (
                           <span className="text-text-tertiary">
                             {" "}
                             {setAsCurrent
-                              ? "· set as current, only deletable with the whole file"
-                              : "· newest, only deletable with the whole file"}
+                              ? t("· set as current, only deletable with the whole file")
+                              : t("· newest, only deletable with the whole file")}
                           </span>
                         )}
                       </span>
                       <span className="w-[22%] shrink-0">
                         <StorageBar
                           pct={share(v.total_bytes, biggestVersion)}
-                          label={`Version ${v.version_number}: ${formatBytes(v.total_bytes)}`}
+                          label={t("Version {{number}}: {{size}}", {
+                            number: v.version_number,
+                            size: formatBytes(v.total_bytes),
+                          })}
                         />
                       </span>
                       <span className="w-24 shrink-0 text-right text-xs tabular-nums text-text-tertiary">
@@ -254,6 +266,7 @@ function ProjectFiles({
   selection: Selection;
   onToggle: (level: keyof Selection, id: string) => void;
 }) {
+  const t = useT();
   const { data, isLoading, error } = useSWR<StorageProjectFiles>(
     `/admin/storage/projects/${projectId}`,
     (key: string) => api.get<StorageProjectFiles>(key),
@@ -265,7 +278,7 @@ function ProjectFiles({
   if (error) {
     return (
       <p className="px-4 py-2 text-xs text-status-error">
-        {reason(error, "Could not load this project")}
+        {reason(error, t("Could not load this project"))}
       </p>
     );
   }
@@ -282,6 +295,7 @@ function TrashList({
   onChanged: () => void;
   onBack: () => void;
 }) {
+  const { t, locale } = useI18n()
   const { data, isLoading, error, mutate } = useSWR<TrashOverview>(
     "/admin/trash",
     (key: string) => api.get<TrashOverview>(key),
@@ -302,7 +316,7 @@ function TrashList({
       ...data.projects.map((p) => ({
         key: `p-${p.project_id}`,
         what: p.name,
-        where: "Project",
+        where: t("Project"),
         daysLeft: p.days_left,
         blocked: false,
         holder: "",
@@ -321,7 +335,10 @@ function TrashList({
       })),
       ...data.versions.map((v) => ({
         key: `v-${v.version_id}`,
-        what: `${v.asset_name} · version ${v.version_number}`,
+        what: t("{{name}} · version {{number}}", {
+          name: v.asset_name,
+          number: v.version_number,
+        }),
         where: v.project_name,
         daysLeft: v.days_left,
         blocked: v.blocked_by_parent,
@@ -333,7 +350,7 @@ function TrashList({
         payload: { version_ids: [v.version_id] },
       })),
     ];
-  }, [data]);
+  }, [data, t]);
 
   const restore = async (payload: Record<string, string[]>) => {
     setFailure(null);
@@ -341,16 +358,30 @@ function TrashList({
       const result = await api.post<{ skipped?: string[]; blocked_by_parent?: string[] }>("/admin/trash/restore", payload);
       const messages = [];
       if (result.skipped?.length) {
-        messages.push(`${count(result.skipped.length, "item")} could not be restored: it may no longer be in the trash, or its upload has no stored master.`);
+        messages.push(
+          countPhrase(
+            t,
+            result.skipped.length,
+            "1 item could not be restored: it may no longer be in the trash, or its upload has no stored master.",
+            "{{n}} items could not be restored: it may no longer be in the trash, or its upload has no stored master.",
+          ),
+        );
       }
       if (result.blocked_by_parent?.length) {
-        messages.push(`${count(result.blocked_by_parent.length, "item")} could not be restored: restore its parent file or project first.`);
+        messages.push(
+          countPhrase(
+            t,
+            result.blocked_by_parent.length,
+            "1 item could not be restored: restore its parent file or project first.",
+            "{{n}} items could not be restored: restore its parent file or project first.",
+          ),
+        );
       }
-      setFailure(messages.join(" ") || null);
+      setFailure(messages.join(locale === "zh-CN" ? "" : " ") || null);
       await mutate();
       onChanged();
     } catch (err: unknown) {
-      setFailure(reason(err, "Could not restore that"));
+      setFailure(reason(err, t("Could not restore that")));
     }
   };
 
@@ -380,7 +411,14 @@ function TrashList({
         confirm_text: "DELETE",
       });
       if (result.s3_failures > 0) {
-        setFailure(`The rows were deleted, but ${count(result.s3_failures, "object")} could not be removed from storage. Check the object store and cleanup logs.`);
+        setFailure(
+          countPhrase(
+            t,
+            result.s3_failures,
+            "The rows were deleted, but 1 object could not be removed from storage. Check the object store and cleanup logs.",
+            "The rows were deleted, but {{n}} objects could not be removed from storage. Check the object store and cleanup logs.",
+          ),
+        );
       }
     } catch (err: unknown) {
       const message = reason(err, fallback);
@@ -411,7 +449,7 @@ function TrashList({
           onClick={onBack}
           className="text-sm text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
         >
-          ← Back to storage
+          {t("← Back to storage")}
         </button>
         {entries.length > 0 && (
           <Button
@@ -427,7 +465,7 @@ function TrashList({
             }}
           >
             <Trash2 className="h-3.5 w-3.5" />
-            Empty trash ({formatBytes(data?.total_bytes ?? 0)})
+            {t("Empty trash (")}{formatBytes(data?.total_bytes ?? 0)})
           </Button>
         )}
       </div>
@@ -438,7 +476,7 @@ function TrashList({
           stop working, which is true until the project comes back. */}
       {data && data.projects.length > 0 && (
         <p className="text-xs text-text-tertiary">
-          Restoring a project brings its share links and its public setting back as they were.
+          {t("Restoring a project brings its share links and its public setting back as they were.")}
         </p>
       )}
 
@@ -447,8 +485,8 @@ function TrashList({
         error={error}
         isEmpty={entries.length === 0}
         icon={Trash2}
-        title="The trash is empty"
-        description="Deleted projects and files wait here before their storage is reclaimed."
+        title={t("The trash is empty")}
+        description={t("Deleted projects and files wait here before their storage is reclaimed.")}
       >
         <ListFrame>
           <colgroup>
@@ -468,20 +506,20 @@ function TrashList({
                       glance. It belongs in the row. */}
                   {e.blocked && !expired(e.daysLeft) && (
                     <span className="block text-2xs text-status-warning">
-                      Restore the {e.holder} above it first
+                      {t("Restore the {{holder}} above it first", { holder: t(e.holder) })}
                     </span>
                   )}
                   {expired(e.daysLeft) && (
                     <span className="block text-2xs text-status-warning">
-                      Past the window: the next cleanup pass removes it
+                      {t("Past the window: the next cleanup pass removes it")}
                     </span>
                   )}
                 </td>
                 <td className={cn(TD, "truncate text-xs text-text-tertiary")}>{e.where}</td>
                 <td className={cn(TD, "text-xs text-text-tertiary")}>
                   {e.daysLeft === null
-                    ? "kept until deleted"
-                    : `${count(e.daysLeft, "day")} left`}
+                    ? t("kept until deleted")
+                    : countPhrase(t, e.daysLeft, "1 day left", "{{n}} days left")}
                 </td>
                 <td className={cn(TD, "text-right text-xs tabular-nums text-text-tertiary")}>
                   {/* A child of a trashed project prices nothing of its own:
@@ -497,25 +535,25 @@ function TrashList({
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Restore ${e.what}`}
+                      aria-label={t("Restore {{name}}", { name: e.what })}
                       // Days left of zero answers 409: the window is over and
                       // the row is the collector's now.
                       disabled={e.blocked || expired(e.daysLeft)}
                       onClick={() => restore(e.payload)}
                     >
-                      Restore
+                      {t("Restore")}
                     </Button>
                     {!e.blocked && (
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={`Delete permanently: ${e.what}`}
+                        aria-label={t("Delete permanently: {{name}}", { name: e.what })}
                         onClick={() => {
                           setPurgeFailure(null);
                           setPurging({ kind: "one", entry: e });
                         }}
                       >
-                        Delete permanently
+                        {t("Delete permanently")}
                       </Button>
                     )}
                   </div>
@@ -539,27 +577,32 @@ function TrashList({
         }}
         title={
           purging?.kind === "all"
-            ? `Permanently delete ${count(purging.count, "item")}?`
-            : `Permanently delete ${purging?.entry.what ?? ""}?`
+            ? countPhrase(
+                t,
+                purging.count,
+                "Permanently delete 1 item?",
+                "Permanently delete {{n}} items?",
+              )
+            : t("Permanently delete {{name}}?", { name: purging?.entry.what ?? "" })
         }
         description={
           // The figures the dialog opened with, not whatever has arrived since.
-          `This frees ${formatBytes(
-            (purging?.kind === "all" ? purging.bytes : purging?.entry.bytes) ?? 0,
-          )} right away and cannot be undone. ` +
-          (purging?.kind === "all"
-            ? "Everything in the trash is removed from the database and from storage, "
-            : "It is removed from the database and from storage, ") +
-          "originals and transcoded versions alike. " +
-          (purging?.kind === "all"
-            ? "There is no way back afterwards."
-            : "Everything else in the trash stays.")
+          t(
+            purging?.kind === "all"
+              ? "This frees {{size}} right away and cannot be undone. Everything in the trash is removed from the database and from storage, originals and transcoded versions alike. There is no way back afterwards."
+              : "This frees {{size}} right away and cannot be undone. It is removed from the database and from storage, originals and transcoded versions alike. Everything else in the trash stays.",
+            {
+              size: formatBytes(
+                (purging?.kind === "all" ? purging.bytes : purging?.entry.bytes) ?? 0,
+              ),
+            },
+          )
         }
         // Typed at every size: the soft delete has a threshold because it comes
         // back, and nothing here does.
         requiredText="DELETE"
-        prompt="Type DELETE to confirm:"
-        confirmLabel="Delete permanently"
+        prompt={t("Type DELETE to confirm:")}
+        confirmLabel={t("Delete permanently")}
         error={purgeFailure}
         onConfirm={async () => {
           if (purging?.kind === "all") {
@@ -567,14 +610,14 @@ function TrashList({
               { everything: true },
               purging.count,
               purging.bytes,
-              "Could not empty the trash",
+              t("Could not empty the trash"),
             );
           } else if (purging) {
             await purge(
               purging.entry.payload,
               1,
               purging.entry.bytes ?? 0,
-              "Could not delete that for good",
+              t("Could not delete that for good"),
             );
           }
           setPurging(null);
@@ -587,6 +630,7 @@ function TrashList({
 // ── the tab ───────────────────────────────────────────────────────────────────
 
 export function StorageTab() {
+  const { t, locale } = useI18n()
   const { data, isLoading, error, mutate } = useSWR<StorageOverview>(
     "/admin/storage",
     (key: string) => api.get<StorageOverview>(key),
@@ -685,7 +729,7 @@ export function StorageTab() {
       // A threshold refusal stays in the dialog. A conflict closes it and
       // refreshes the selection, with the reason above the list.
       if (statusOf(err) === 428) setPhraseRequired(true);
-      setFailure(reason(err, "Could not delete that selection"));
+      setFailure(reason(err, t("Could not delete that selection")));
       if (statusOf(err) === 409) {
         setConfirming(false);
         await refresh(true);
@@ -717,12 +761,12 @@ export function StorageTab() {
             {summary.capacity_bytes === null ? (
               // No limit configured means no capacity this app can learn, so
               // it says what is used and stops rather than inventing one.
-              <>{formatBytes(summary.used_bytes)} used</>
+              <>{formatBytes(summary.used_bytes)} {t("used")}</>
             ) : (
               <>
-                {formatBytes(summary.used_bytes)} of {formatBytes(summary.capacity_bytes)} used,{" "}
+                {formatBytes(summary.used_bytes)} {t("of")} {formatBytes(summary.capacity_bytes)} {t("used,")}{" "}
                 <span className="text-text-tertiary">
-                  {formatBytes(summary.free_bytes ?? 0)} free
+                  {formatBytes(summary.free_bytes ?? 0)} {t("free")}
                 </span>
               </>
             )}
@@ -737,7 +781,10 @@ export function StorageTab() {
                     ? "warn"
                     : "ok"
               }
-              label={`${formatBytes(summary.used_bytes)} of ${formatBytes(summary.capacity_bytes)} used`}
+              label={t("{{used}} of {{capacity}} used", {
+                used: formatBytes(summary.used_bytes),
+                capacity: formatBytes(summary.capacity_bytes),
+              })}
             />
           )}
           {/* "Of which", not "plus": used is every committed byte the bucket
@@ -747,25 +794,33 @@ export function StorageTab() {
               trash holding rows but no bytes still needs its link. */}
           {(summary.trash_bytes > 0 || trashCount > 0) && (
             <p className="text-xs text-text-tertiary">
-              {summary.trash_bytes > 0 && `Of which ${formatBytes(summary.trash_bytes)} is in the `}
+              {summary.trash_bytes > 0 &&
+                t("Of which {{size}} is in the ", {
+                  size: formatBytes(summary.trash_bytes),
+                })}
               <button
                 type="button"
                 onClick={() => setShowTrash(true)}
                 className="underline underline-offset-2 hover:text-text-secondary"
               >
-                {summary.trash_bytes > 0 ? "trash" : "Trash"}
+                {summary.trash_bytes > 0 ? t("trash") : t("Trash")}
               </button>
               {summary.trash_bytes > 0 &&
                 (retentionDays > 0
-                  ? `, gone for good after ${retentionDays} days.`
-                  : `, kept until somebody empties it.`)}
+                  ? t(", gone for good after {{days}} days.", { days: retentionDays })
+                  : t(", kept until somebody empties it."))}
             </p>
           )}
           {/* The figure is a floor until the backfill has run, and saying so is
               the difference between an incomplete number and a wrong one. */}
           {summary.unmeasured_files > 0 && (
             <p className="text-xs text-text-tertiary">
-              {count(summary.unmeasured_files, "file")} not measured yet, so this figure is low.
+              {countPhrase(
+                t,
+                summary.unmeasured_files,
+                "1 file not measured yet, so this figure is low.",
+                "{{n}} files not measured yet, so this figure is low.",
+              )}
             </p>
           )}
         </div>
@@ -778,8 +833,8 @@ export function StorageTab() {
         error={error}
         isEmpty={projects.length === 0}
         icon={HardDrive}
-        title="Nothing stored yet"
-        description="Projects appear here once they hold uploaded media."
+        title={t("Nothing stored yet")}
+        description={t("Projects appear here once they hold uploaded media.")}
       >
         <ListFrame>
           <colgroup>
@@ -798,7 +853,7 @@ export function StorageTab() {
                       <Checkbox
                         checked={selection.projects.has(p.project_id)}
                         onChange={() => toggle("projects", p.project_id)}
-                        label={`Select ${p.name}`}
+                        label={t("Select {{name}}", { name: p.name })}
                       />
                     </td>
                     <td className={cn(TD, "overflow-hidden")}>
@@ -824,7 +879,14 @@ export function StorageTab() {
                     <td className={TD}>
                       <StorageBar
                         pct={share(p.total_bytes, largest)}
-                        label={`${p.name}: ${formatBytes(p.total_bytes)} of ${formatBytes(largest)} in the largest project`}
+                        label={t(
+                          "{{name}}: {{size}} of {{largest}} in the largest project",
+                          {
+                            name: p.name,
+                            size: formatBytes(p.total_bytes),
+                            largest: formatBytes(largest),
+                          },
+                        )}
                       />
                     </td>
                     <td className={TD}>
@@ -851,7 +913,7 @@ export function StorageTab() {
 
       {data && data.project_count > projects.length && (
         <p className="text-xs text-text-tertiary">
-          Showing the {projects.length} largest of {data.project_count} projects.
+          {t("Showing the")} {projects.length} {t("largest of")} {data.project_count} {t("projects.")}
         </p>
       )}
 
@@ -859,8 +921,11 @@ export function StorageTab() {
         show={chosen > 0}
         label={
           onlyProjects && projectBytes > 0
-            ? `Delete ${chosen} (${formatBytes(projectBytes)})`
-            : `Delete ${chosen}`
+            ? t("Delete {{count}} ({{size}})", {
+                count: chosen,
+                size: formatBytes(projectBytes),
+              })
+            : t("Delete {{count}}", { count: chosen })
         }
         onClick={() => {
           setFailure(null);
@@ -878,17 +943,23 @@ export function StorageTab() {
             setPhraseRequired(false);
           }
         }}
-        title={`Delete ${count(chosen, "item")}?`}
+        title={countPhrase(t, chosen, "Delete 1 item?", "Delete {{n}} items?")}
         description={
-          (onlyProjects && projectBytes > 0
-            ? `That is ${formatBytes(projectBytes)}. `
-            : "") +
-          // With the window switched off there is no number of days to name,
-          // and "for 0 days" read as if the trash were pointless.
-          (retentionDays > 0
-            ? `They go to the trash for ${retentionDays} days and are removed for good after that. `
-            : "They go to the trash, which is kept until somebody empties it. ") +
-          `Everyone in them loses access right away.`
+          [
+            onlyProjects && projectBytes > 0
+              ? t("That is {{size}}.", { size: formatBytes(projectBytes) })
+              : "",
+            // With the window switched off there is no number of days to name,
+            // and "for 0 days" read as if the trash were pointless.
+            retentionDays > 0
+              ? t("They go to the trash for {{days}} days and are removed for good after that.", {
+                  days: retentionDays,
+                })
+              : t("They go to the trash, which is kept until somebody empties it."),
+            t("Everyone in them loses access right away."),
+          ]
+            .filter((part): part is string => !!part)
+            .join(locale === "zh-CN" ? "" : " ")
         }
         requiredText={needsPhrase ? "DELETE" : null}
         // Names the threshold that actually tripped. One sentence for both read
@@ -896,12 +967,12 @@ export function StorageTab() {
         // of small lie that teaches people to stop reading dialogs.
         prompt={
           selection.projects.size > 1
-            ? "More than one project: type DELETE to confirm."
+            ? t("More than one project: type DELETE to confirm.")
             : onlyProjects && projectBytes > CONFIRM_ABOVE_BYTES
-              ? "More than 10 GB: type DELETE to confirm."
-              : "Type DELETE to confirm."
+              ? t("More than 10 GB: type DELETE to confirm.")
+              : t("Type DELETE to confirm.")
         }
-        confirmLabel="Delete"
+        confirmLabel={t("Delete")}
         error={failure}
         onConfirm={handleDelete}
       />

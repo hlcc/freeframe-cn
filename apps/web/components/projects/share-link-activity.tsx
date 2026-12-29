@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/utils'
 import type { ShareActivityAction, ShareLinkActivity } from '@/types'
+import { intlLocale, useI18n, useT } from '@/i18n'
 
 interface ShareLinkActivityPanelProps {
   token: string
@@ -50,13 +51,13 @@ function avatarColor(seed: string): string {
   return AVATAR_COLORS[hash % AVATAR_COLORS.length]
 }
 
-function groupByDate(activities: ShareLinkActivity[]): { label: string; items: ShareLinkActivity[] }[] {
+function groupByDate(activities: ShareLinkActivity[], intl: string): { label: string; items: ShareLinkActivity[] }[] {
   const groups: { label: string; items: ShareLinkActivity[] }[] = []
   const seen: Record<string, number> = {}
 
   for (const activity of activities) {
     const d = new Date(activity.created_at)
-    const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    const label = d.toLocaleDateString(intl, { month: 'short', day: 'numeric', year: 'numeric' })
     if (seen[label] === undefined) {
       seen[label] = groups.length
       groups.push({ label, items: [] })
@@ -70,6 +71,9 @@ function groupByDate(activities: ShareLinkActivity[]): { label: string; items: S
 const PER_PAGE = 20
 
 export function ShareLinkActivityPanel({ token }: ShareLinkActivityPanelProps) {
+  const t = useT()
+  const { locale } = useI18n()
+  const intl = intlLocale(locale)
   const [activities, setActivities] = React.useState<ShareLinkActivity[]>([])
   const [page, setPage] = React.useState(1)
   const [hasMore, setHasMore] = React.useState(true)
@@ -146,15 +150,15 @@ export function ShareLinkActivityPanel({ token }: ShareLinkActivityPanelProps) {
   if (activities.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-        <p className="text-sm text-text-secondary">No activity yet</p>
+        <p className="text-sm text-text-secondary">{t("No activity yet")}</p>
         <p className="mt-1 text-xs text-text-tertiary">
-          Activity will appear here once someone views this share link.
+          {t("Activity will appear here once someone views this share link.")}
         </p>
       </div>
     )
   }
 
-  const groups = groupByDate(activities)
+  const groups = groupByDate(activities, intl)
 
   return (
     <div className="py-2">
@@ -174,8 +178,8 @@ export function ShareLinkActivityPanel({ token }: ShareLinkActivityPanelProps) {
               const colorClass = avatarColor(activity.actor_email)
               const rendition = activity.rendition ? RENDITION_LABELS[activity.rendition] : null
               const actionLabel = rendition
-                ? `${ACTION_LABELS[activity.action]} (${rendition})`
-                : ACTION_LABELS[activity.action]
+                ? `${t(ACTION_LABELS[activity.action])} (${t(rendition)})`
+                : t(ACTION_LABELS[activity.action])
               const actionColor = actionLabelColor(activity.action)
 
               return (
@@ -195,7 +199,7 @@ export function ShareLinkActivityPanel({ token }: ShareLinkActivityPanelProps) {
                       </span>
                       {activity.asset_name && (
                         <>
-                          <span className="text-xs text-text-tertiary">on</span>
+                          <span className="text-xs text-text-tertiary">{t("on")}</span>
                           <span className="text-xs text-text-secondary truncate max-w-[120px]">
                             {activity.asset_name}
                           </span>
@@ -205,7 +209,7 @@ export function ShareLinkActivityPanel({ token }: ShareLinkActivityPanelProps) {
                     <div className="flex items-center gap-2 mt-0.5">
                       <span className={`text-xs font-medium ${actionColor}`}>{actionLabel}</span>
                       <span className="text-text-tertiary">·</span>
-                      <span className="text-xs text-text-tertiary">{formatRelativeTime(activity.created_at)}</span>
+                      <span className="text-xs text-text-tertiary">{formatRelativeTime(activity.created_at, t)}</span>
                     </div>
                   </div>
                 </div>
@@ -225,7 +229,7 @@ export function ShareLinkActivityPanel({ token }: ShareLinkActivityPanelProps) {
       )}
 
       {!hasMore && activities.length > PER_PAGE && (
-        <p className="text-center text-2xs text-text-tertiary py-3">All activity loaded</p>
+        <p className="text-center text-2xs text-text-tertiary py-3">{t("All activity loaded")}</p>
       )}
     </div>
   )

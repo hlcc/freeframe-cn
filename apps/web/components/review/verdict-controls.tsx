@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { verdictsKey } from '@/lib/verdicts'
 import { VerdictIndicator } from '@/components/review/verdict-indicator'
 import type { ProjectRole, Verdict, VerdictValue } from '@/types'
+import { useT, type TranslateFn } from '@/i18n'
 
 /** Longest note the API takes (`VerdictSet.note`). */
 const NOTE_MAX_LENGTH = 5000
@@ -78,9 +79,9 @@ const BUTTONS: ReadonlyArray<{
  * with `instanceof ApiError`, so a failure that is not an `ApiError` (a network
  * drop) falls through to the generic line instead of showing nothing.
  */
-function failureMessage(err: unknown): string {
+function failureMessage(err: unknown, t: TranslateFn): string {
   const detail = (err as { detail?: unknown } | null | undefined)?.detail
-  return typeof detail === 'string' && detail ? detail : GENERIC_FAILURE
+  return typeof detail === 'string' && detail ? detail : t(GENERIC_FAILURE)
 }
 
 export interface VerdictControlsProps {
@@ -188,6 +189,7 @@ export function VerdictControlsView({
   beforePress,
   errorActions,
 }: VerdictControlsViewProps) {
+  const t = useT()
   const verdicts = data ?? []
   const mine = verdicts.find((v) => v.is_mine)
 
@@ -219,7 +221,7 @@ export function VerdictControlsView({
       await request()
       ok = true
     } catch (err) {
-      setError(failureMessage(err))
+      setError(failureMessage(err, t))
       setFailure(err)
     }
     // Held until the list is back, so the pressed button never shows the old state.
@@ -245,7 +247,7 @@ export function VerdictControlsView({
     try {
       answer = await beforePress()
     } catch (err) {
-      setError(failureMessage(err))
+      setError(failureMessage(err, t))
       setFailure(err)
       return null
     } finally {
@@ -345,10 +347,10 @@ export function VerdictControlsView({
             onRemove={(id) => void run(() => remove?.(id) ?? Promise.resolve())}
           />
 
-          {showsEmptyLine && <span className="text-xs text-text-tertiary">No verdicts yet</span>}
+          {showsEmptyLine && <span className="text-xs text-text-tertiary">{t("No verdicts yet")}</span>}
 
           {canGive && (
-            <div role="group" aria-label="Your verdict" className="flex items-center gap-1.5">
+            <div role="group" aria-label={t("Your verdict")} className="flex items-center gap-1.5">
               {BUTTONS.map(({ status, label, Icon, pressedClass }) => {
                 const pressed = mine?.status === status
                 return (
@@ -356,8 +358,8 @@ export function VerdictControlsView({
                     key={status}
                     type="button"
                     aria-pressed={pressed}
-                    aria-label={label}
-                    title={label}
+                    aria-label={t(label)}
+                    title={t(label)}
                     disabled={busy}
                     onClick={(event) => void press(status, event.currentTarget)}
                     className={cn(
@@ -379,7 +381,7 @@ export function VerdictControlsView({
                   >
                     <Icon aria-hidden className="h-3.5 w-3.5" />
                     {/* Hidden, not removed: the name is `aria-label` either way. */}
-                    {variant === 'row' && <span className="[@container(max-width:380px)]:hidden">{label}</span>}
+                    {variant === 'row' && <span className="[@container(max-width:380px)]:hidden">{t(label)}</span>}
                   </button>
                 )
               })}
@@ -419,7 +421,7 @@ export function VerdictControlsView({
           {asking !== null && (
             <form onSubmit={sendWithNote} className="flex flex-col gap-2">
               <label htmlFor={noteId} className="text-xs font-medium text-text-secondary">
-                Note (optional)
+                {t("Note (optional)")}
               </label>
               <textarea
                 id={noteId}
@@ -429,7 +431,7 @@ export function VerdictControlsView({
                 rows={3}
                 // Read-only rather than disabled while sending: focus stays put.
                 readOnly={busy}
-                placeholder={BUTTONS.find((b) => b.status === asking)?.placeholder}
+                placeholder={t(BUTTONS.find((b) => b.status === asking)?.placeholder ?? '')}
                 // 16px on a touch screen: iOS Safari zooms into any field under
                 // that when it takes focus, and this one is focused as it opens.
                 // The compact size is for mice only, as in the comment composer.
@@ -443,7 +445,7 @@ export function VerdictControlsView({
                   className="h-8 rounded-md px-3 text-xs font-medium text-text-secondary outline-none
                     hover:bg-bg-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  Cancel
+                  {t("Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -451,7 +453,7 @@ export function VerdictControlsView({
                   className="h-8 rounded-md bg-accent px-3 text-xs font-medium text-accent-foreground outline-none transition-colors
                     hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {busy ? 'Sending…' : 'Send'}
+                  {busy ? t('Sending…') : t('Send')}
                 </button>
               </div>
             </form>
@@ -473,7 +475,7 @@ export function VerdictControlsView({
                   onClick={putAway}
                   className="shrink-0 text-xs text-text-tertiary outline-none hover:text-text-primary hover:underline focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  Dismiss
+                  {t("Dismiss")}
                 </button>
               )}
             </div>
