@@ -11,7 +11,7 @@
 
 FreeFrame 为制作公司和创意团队提供一个可自托管的平台，用于审阅视频、图片和音频素材，支持帧精确的评论、画面标注和审批流程。你的媒体始终留在自己的基础设施上。
 
-![FreeFrame 审阅播放器 —— 帧精确的时间码评论、带访客回复的讨论串以及时间线标记](docs/images/review-player.png)
+![FreeFrame 审阅播放器 —— 帧精确的时间码评论、带访客回复的讨论串以及时间线标记](docs/images/zh/review-player.png)
 
 <p align="center"><em>帧精确的审阅：带时间码的评论讨论串、访客回复、已解决的区间和 SMPTE 时间码 —— 都运行在你自己的基础设施上。</em></p>
 
@@ -47,11 +47,11 @@ FreeFrame 为制作公司和创意团队提供一个可自托管的平台，用�
 
 把两条剪辑或修订版同时放到屏幕上，一眼看清改了什么。视频以帧精确同步播放，左右各带独立音轨，支持逐帧步进，以及为重新剪辑过的版本设置偏移微调；视频和图片都能并排或拖动划像对比。每个版本保留自己的评论串和标注，整个对比视图还可以通过 URL 分享。
 
-![版本对比 —— 两个同步播放的视频版本并排显示，各自带有时间码评论串、独立音轨和帧偏移微调](docs/images/video-version-screen.png)
+![版本对比 —— 两个同步播放的视频版本并排显示：左侧 v1、右侧 v2，带独立音轨、帧偏移微调与时间码评论](docs/images/zh/video-version-screen.png)
 
 | 图片并排对比 | 划像滑块对比 |
 |---|---|
-| ![图片版本并排对比 —— 插画的 v1 和 v2，各自带有评论](docs/images/image-version-compare-sidebyside.png) | ![图片版本划像对比 —— 拖动分隔线，左侧显示 v1，右侧显示 v2](docs/images/image-version-compare-wipe.png) |
+| ![图片版本并排对比 —— 主视觉海报的 v1 初稿与 v2 定稿](docs/images/zh/image-version-compare-sidebyside.png) | ![图片版本划像对比 —— 拖动分隔线，左侧显示 v1，右侧显示 v2](docs/images/zh/image-version-compare-wipe.png) |
 
 ### 把评论直接带进剪辑
 
@@ -60,7 +60,7 @@ FreeFrame 为制作公司和创意团队提供一个可自托管的平台，用�
 导出流程、格式选择与帧率问题排查见 [将评论导出到 NLE](docs/comment-export.md)。
 
 <p align="center">
-  <img src="docs/images/comment-export.png" alt="导出评论菜单 —— DaVinci Resolve (EDL)、Final Cut Pro (FCPXML)、Premiere Pro (XML) 和 CSV" width="480">
+  <img src="docs/images/zh/comment-export.png" alt="导出评论菜单 —— DaVinci Resolve（EDL）、Final Cut Pro（FCPXML）、Premiere Pro（XML）和 CSV" width="480">
 </p>
 
 ### 与客户分享 —— 无需注册账号
@@ -69,19 +69,19 @@ FreeFrame 为制作公司和创意团队提供一个可自托管的平台，用�
 
 | 客户视角（无需登录） | 你的分享链接设置 |
 |---|---|
-| ![公开分享链接 —— 客户无需账号即可浏览素材并评论](docs/images/share-client-view.png) | ![分享链接设置 —— 权限、口令、过期时间、水印](docs/images/share-link-settings.png) |
+| ![公开分享链接 —— 客户无需账号即可浏览素材并评论](docs/images/zh/share-client-view.png) | ![分享链接设置 —— 权限、口令、过期时间、水印](docs/images/zh/share-link-settings.png) |
 
 ### 打造你自己的品牌，而不是我们的
 
 设置一次工作区名称、Logo 和强调色，整个平台都会随之变化 —— 登录页、侧边栏、浏览器标签、分享链接，以及客户收到的邮件。关闭「Powered by FreeFrame」徽标（下方截图中仍处于开启状态），就再也看不出你的工作室用的是哪套软件。
 
-![品牌化登录页 —— 工作室自己的 Logo、工作区名称和强调色贯穿始终](docs/images/branding-login.png)
+![品牌化登录页 —— 工作室自己的 Logo、工作区名称和强调色贯穿始终](docs/images/zh/branding-login.png)
 
 实时预览会把应用、登录页和邮件与设置控件并排展示，保存之前就能看到改动的效果。
 
 | 品牌化应用的实时预览 | 设置控件 |
 |---|---|
-| ![设置 → 实例 → 品牌设置 预览：忠实还原的应用外壳，套用工作室的 Logo、名称和强调色](docs/images/branding-preview.png) | ![设置 → 实例 → 品牌设置：工作区名称、强调色选择器、浅色和深色 Logo 槽位](docs/images/branding-settings.png) |
+| ![设置 → 实例 → 品牌设置 预览：忠实还原的应用外壳，套用工作室的 Logo、名称和强调色](docs/images/zh/branding-preview.png) | ![设置 → 实例 → 品牌设置：工作区名称、强调色选择器、浅色和深色 Logo 槽位](docs/images/zh/branding-settings.png) |
 
 ## 快速开始（开发环境）
 
@@ -296,25 +296,6 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
 ## License
 
 MIT License —— 详见 [LICENSE](LICENSE)。
-
----
-
-## 联系与支持
-
-<div align="center">
-
-**由 [Techiebutler](https://techiebutler.com) 出品的项目**
-
-有疑问？需要帮助？
-
-**邮箱：** [support@techiebutler.com](mailto:support@techiebutler.com)
-
-[![Instagram](https://img.shields.io/badge/Instagram-%23E4405F.svg?style=for-the-badge&logo=Instagram&logoColor=white)](https://www.instagram.com/techie_butler/)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-%230077B5.svg?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/company/techiebutler/)
-
-如果 FreeFrame 对你有帮助，欢迎给项目点个 Star！
-
-</div>
 
 ---
 
