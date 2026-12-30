@@ -40,6 +40,7 @@ import {
 import { FpsPromptDialog } from "@/components/review/fps-prompt-dialog";
 import { Avatar } from "@/components/shared/avatar";
 import { CommentBody } from "@/lib/linkify";
+import { annotationRangeFor, type AnnotationTimeRange } from "@/lib/annotation-time";
 import { useT } from '@/i18n'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -57,7 +58,10 @@ interface CommentPanelProps {
   /** Compare mode: route comment-timecode clicks to a pane-scoped transport instead of the global store. */
   onSeekToTimecode?: (time: number, pause?: boolean) => void;
   /** Compare mode: route annotation display to a pane-scoped overlay instead of the global store. */
-  onShowAnnotation?: (drawingData: Record<string, unknown> | null) => void;
+  onShowAnnotation?: (
+    drawingData: Record<string, unknown> | null,
+    range?: AnnotationTimeRange | null,
+  ) => void;
   /** Compare mode: export this pane's version instead of the store's currentVersion. */
   exportVersionId?: string;
   /**
@@ -414,7 +418,10 @@ interface CommentItemProps {
   onCancelReply: () => void;
   onSubmitReply?: (parentId: string, body: string) => Promise<void>;
   onSeekToTimecode?: (time: number, pause?: boolean) => void;
-  onShowAnnotation?: (drawingData: Record<string, unknown> | null) => void;
+  onShowAnnotation?: (
+    drawingData: Record<string, unknown> | null,
+    range?: AnnotationTimeRange | null,
+  ) => void;
 }
 
 function CommentItem({
@@ -439,7 +446,10 @@ function CommentItem({
   const storeSeekTo = useReviewStore((s) => s.seekTo);
   const seekTo = onSeekToTimecode ?? storeSeekTo;
   const setActiveAnnotation = useReviewStore((s) => s.setActiveAnnotation);
-  const showAnnotation = onShowAnnotation ?? setActiveAnnotation;
+  const showAnnotation =
+    onShowAnnotation ??
+    ((drawingData: Record<string, unknown> | null, range?: AnnotationTimeRange | null) =>
+      setActiveAnnotation(drawingData, drawingData ? range ?? annotationRangeFor(comment) : null));
   const setFocusedCommentId = useReviewStore((s) => s.setFocusedCommentId);
   const itemRef = React.useRef<HTMLDivElement>(null);
   const [showReplies, setShowReplies] = React.useState(true);
@@ -523,6 +533,7 @@ function CommentItem({
         }
         showAnnotation(
           comment.annotation ? comment.annotation.drawing_data : null,
+          comment.annotation ? annotationRangeFor(comment) : null,
         );
       }}
     >
@@ -568,7 +579,7 @@ function CommentItem({
                     seekTo(comment.timecode_start!, true);
                     setFocusedCommentId(comment.id);
                     if (comment.annotation) {
-                      showAnnotation(comment.annotation.drawing_data);
+                      showAnnotation(comment.annotation.drawing_data, annotationRangeFor(comment));
                     }
                   }}
                   title={t("Jump to timecode")}
@@ -585,7 +596,7 @@ function CommentItem({
               <button
                 className="inline-flex items-center justify-center h-5 w-5 rounded text-purple-400/70 hover:text-purple-400 hover:bg-purple-500/15 transition-colors"
                 onClick={() => {
-                  showAnnotation(comment.annotation!.drawing_data);
+                  showAnnotation(comment.annotation!.drawing_data, annotationRangeFor(comment));
                   setFocusedCommentId(comment.id);
                   if (
                     comment.timecode_start !== null &&

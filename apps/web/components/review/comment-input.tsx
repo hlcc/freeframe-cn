@@ -25,6 +25,13 @@ import { useReview } from "./review-provider";
 import { useDrawing } from "@/hooks/use-drawing";
 import { api } from "@/lib/api";
 import { resolveSubmitTimecode } from "@/lib/resolve-submit-timecode";
+import {
+  DEFAULT_ANNOTATION_DURATION_SECONDS,
+  defaultAnnotationRange,
+  isValidAnnotationRange,
+  roundAnnotationTime,
+  type AnnotationTimeRange,
+} from "@/lib/annotation-time";
 import type { User } from "@/types";
 import { useT } from '@/i18n'
 
@@ -226,6 +233,7 @@ export function CommentInput({
     setDrawingColor,
     setPendingAnnotation,
     setActiveAnnotation,
+    setDraftAnnotationRange,
   } = useReviewStore();
   const playheadTime = playheadTimeOverride ?? storePlayheadTime;
 
@@ -251,6 +259,7 @@ export function CommentInput({
   >("public");
   const [visDropdownOpen, setVisDropdownOpen] = React.useState(false);
   const [timecodeAttached, setTimecodeAttached] = React.useState(true);
+  const [annotationRange, setAnnotationRange] = React.useState<AnnotationTimeRange | null>(null);
   const visRef = React.useRef<HTMLDivElement>(null);
 
   // Emoji picker state
@@ -307,6 +316,68 @@ export function CommentInput({
     // is being drawn on. (captureAnnotation is always true in the normal viewer.)
     (captureAnnotation &&
       !!(pendingAnnotation && (pendingAnnotation as any)?.objects?.length > 0));
+
+  // The span a drawing is visible for. A new drawing starts at the playhead and
+  // lasts the default two seconds; the range editor below can change either
+  // end. Without this a drawing stayed over every later frame of the video.
+  React.useEffect(() => {
+    if (!hasTimecode || (!drawingActive && !hasAnnotation)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setAnnotationRange(null);
+      return;
+    }
+    // Seed the default once; playing on must not move an annotation's span.
+    setAnnotationRange((prev) => prev ?? defaultAnnotationRange(playheadTime));
+  }, [hasTimecode, drawingActive, hasAnnotation, playheadTime]);
+
+  // Let the drawing canvas know the draft range so it can hide outside it.
+  // Only the active input writes this (compare mounts two; the inactive one
+  // must not clear the range the active one just published).
+  React.useEffect(() => {
+    if (drawingActive) setDraftAnnotationRange(annotationRange);
+  }, [drawingActive, annotationRange, setDraftAnnotationRange]);
+
+  const rangeEditorVisible = hasTimecode && (drawingActive || hasAnnotation);
+  const annotationRangeInvalid =
+    rangeEditorVisible && annotationRange !== null && !isValidAnnotationRange(annotationRange);
+
+  function updateAnnotationRangeStart(value: number) {
+    if (!Number.isFinite(value)) return;
+    setError(null);
+    setAnnotationRange((prev) => ({
+      start: Math.max(0, value),
+      end: prev?.end ?? defaultAnnotationRange(playheadTime).end,
+    }));
+  }
+
+  function updateAnnotationRangeEnd(value: number) {
+    if (!Number.isFinite(value)) return;
+    setError(null);
+    setAnnotationRange((prev) => ({
+      start: prev?.start ?? defaultAnnotationRange(playheadTime).start,
+      end: Math.max(0, value),
+    }));
+  }
+
+  function setAnnotationStartToPlayhead() {
+    setError(null);
+    setAnnotationRange((prev) => {
+      const start = roundAnnotationTime(playheadTime);
+      const previousEnd = prev?.end ?? start + DEFAULT_ANNOTATION_DURATION_SECONDS;
+      return {
+        start,
+        end: previousEnd > start ? previousEnd : start + DEFAULT_ANNOTATION_DURATION_SECONDS,
+      };
+    });
+  }
+
+  function setAnnotationEndToPlayhead() {
+    setError(null);
+    setAnnotationRange((prev) => ({
+      start: prev?.start ?? roundAnnotationTime(playheadTime),
+      end: roundAnnotationTime(playheadTime),
+    }));
+  }
 
   // Exit drawing mode and clear all annotation state
   function exitDrawingMode() {
@@ -378,7 +449,6 @@ export function CommentInput({
           } catch {
             /* canvas may not exist */
           }
-          exitDrawingMode();
         } else {
           try {
             const json = getJSON();
@@ -407,17 +477,35 @@ export function CommentInput({
       // valid video time and must never be silently dropped), and is
       // force-attached whenever this submit carries a drawing: a drawing is
       // frame-anchored and must never save timecode-less on timed media.
-      const timecodeStart = resolveSubmitTimecode({
+      let timecodeStart = resolveSubmitTimecode({
         hasTimecode,
         timecodeAttached,
         hasAnnotation: !!finalAnnotation,
         playheadTime,
       });
+      let timecodeEnd: number | undefined;
+
+      if (finalAnnotation && hasTimecode) {
+        // The span the annotation editor shows (default: playhead → playhead
+        // + 2s) becomes the comment's timecode range, which is what the
+        // overlay uses to appear only between those two moments.
+        const range = annotationRange ?? defaultAnnotationRange(playheadTime);
+        if (!isValidAnnotationRange(range)) {
+          setError(t("End time must be after start time."));
+          return;
+        }
+        timecodeStart = range.start;
+        timecodeEnd = range.end;
+      }
+
+      // Leave drawing mode only once the range is known to be valid: an
+      // invalid end used to clear the drawing before the error was shown.
+      if (drawingActive) exitDrawingMode();
 
       await onSubmit(
         trimmed,
         timecodeStart,
-        undefined,
+        timecodeEnd,
         finalAnnotation,
         replyToId ?? undefined,
         commentVisibility,
@@ -436,6 +524,7 @@ export function CommentInput({
         clear(); // Clear Fabric.js canvas so stale annotations don't attach to next comment
         setIsDrawingMode(false); // Exit drawing mode after submitting annotation
         setActiveAnnotation(null); // Clear any active annotation overlay
+        setAnnotationRange(null);
       }
       if (replyToId && onCancelReply) onCancelReply();
     } catch (err) {
@@ -467,6 +556,69 @@ export function CommentInput({
 
       {/* Input area */}
       <div className="px-4 pt-3 pb-2">
+        {rangeEditorVisible && (
+          <div
+            data-testid="annotation-range-editor"
+            className="mb-2 rounded-lg border border-amber-500/20 bg-amber-500/[0.06] px-2.5 py-1.5"
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-text-secondary">
+              <span className="font-medium text-amber-400">{t("Annotation range")}</span>
+              <label className="inline-flex items-center gap-1">
+                <span className="text-text-tertiary">{t("Start (s)")}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={0.01}
+                  inputMode="decimal"
+                  aria-label={t("Annotation start time (seconds)")}
+                  value={annotationRange?.start ?? 0}
+                  onChange={(e) => updateAnnotationRangeStart(Number(e.target.value))}
+                  className="h-6 w-16 rounded border border-border bg-bg-primary px-1.5 font-mono text-[11px] text-text-primary focus:border-accent focus:outline-none"
+                />
+              </label>
+              <span className="text-text-tertiary">–</span>
+              <label className="inline-flex items-center gap-1">
+                <span className="text-text-tertiary">{t("End (s)")}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={0.01}
+                  inputMode="decimal"
+                  aria-label={t("Annotation end time (seconds)")}
+                  value={annotationRange?.end ?? 0}
+                  onChange={(e) => updateAnnotationRangeEnd(Number(e.target.value))}
+                  className="h-6 w-16 rounded border border-border bg-bg-primary px-1.5 font-mono text-[11px] text-text-primary focus:border-accent focus:outline-none"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={setAnnotationStartToPlayhead}
+                title={t("Set the start to the current playhead")}
+                className="rounded px-1.5 py-0.5 text-text-tertiary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+              >
+                {t("Start at playhead")}
+              </button>
+              <button
+                type="button"
+                onClick={setAnnotationEndToPlayhead}
+                title={t("Set the end to the current playhead")}
+                className="rounded px-1.5 py-0.5 text-text-tertiary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+              >
+                {t("End at playhead")}
+              </button>
+            </div>
+            <p
+              className={cn(
+                "mt-1 text-[10px]",
+                annotationRangeInvalid ? "text-status-error" : "text-text-tertiary",
+              )}
+            >
+              {annotationRangeInvalid
+                ? t("End time must be after start time.")
+                : t("The annotation is only shown inside this range.")}
+            </p>
+          </div>
+        )}
         <div className="relative">
           <div className="flex items-start gap-0 rounded-lg border border-border bg-bg-tertiary focus-within:border-accent/50 focus-within:ring-1 focus-within:ring-accent/20">
             {/* Inline timecode badge — show when timecode attached (normal mode) or in drawing mode */}
@@ -705,7 +857,7 @@ export function CommentInput({
               {/* Submit */}
               <button
                 onClick={handleSubmit}
-                disabled={!body.trim() || submitting}
+                disabled={!body.trim() || submitting || annotationRangeInvalid}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-accent text-text-primary hover:bg-accent/90 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                 title={t("Send (Enter)")}
               >

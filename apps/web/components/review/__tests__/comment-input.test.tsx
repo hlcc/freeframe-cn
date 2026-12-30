@@ -250,3 +250,95 @@ describe('CommentInput visibility toggle', () => {
     expect(onSubmit.mock.calls[0][5]).toBe('public')
   })
 })
+
+describe('CommentInput annotation visible range', () => {
+  function renderDrawing(playhead: number, onSubmit = vi.fn().mockResolvedValue(undefined)) {
+    useReviewStore.getState().setPendingAnnotation({ objects: [{ type: 'path' }] })
+    const view = render(
+      <CommentInput
+        assetId="a1"
+        projectId="p1"
+        assetType="video"
+        onSubmit={onSubmit}
+        playheadTimeOverride={playhead}
+        annotationActive
+        onToggleAnnotation={vi.fn()}
+      />,
+    )
+    return { ...view, onSubmit }
+  }
+
+  it('defaults a drawing at 2s to a 2–4s range and submits it as the comment range', async () => {
+    const { onSubmit } = renderDrawing(2)
+    const start = screen.getByLabelText('Annotation start time (seconds)') as HTMLInputElement
+    const end = screen.getByLabelText('Annotation end time (seconds)') as HTMLInputElement
+    expect(start.value).toBe('2')
+    expect(end.value).toBe('4')
+
+    // The draft canvas hides outside the range: the store carries it too.
+    expect(useReviewStore.getState().draftAnnotationRange).toEqual({ start: 2, end: 4 })
+
+    await typeAndSubmit('circle this')
+
+    expect(onSubmit.mock.calls[0][1]).toBe(2)
+    expect(onSubmit.mock.calls[0][2]).toBe(4)
+    expect(onSubmit.mock.calls[0][3]).toEqual({ objects: [{ type: 'path' }] })
+  })
+
+  it('lets the end be edited to an arbitrary time', async () => {
+    const { onSubmit } = renderDrawing(2)
+    fireEvent.change(screen.getByLabelText('Annotation end time (seconds)'), { target: { value: '5.5' } })
+    await typeAndSubmit('till five and a half')
+
+    expect(onSubmit.mock.calls[0][1]).toBe(2)
+    expect(onSubmit.mock.calls[0][2]).toBe(5.5)
+  })
+
+  it('sets the end from the playhead with one click', async () => {
+    const { onSubmit, rerender } = renderDrawing(2)
+    // Move the playhead to 4s (the prop is how compare panes pass their clock)
+    // and use the explicit "end at playhead" button.
+    rerender(
+      <CommentInput
+        assetId="a1"
+        projectId="p1"
+        assetType="video"
+        onSubmit={onSubmit}
+        playheadTimeOverride={4}
+        annotationActive
+        onToggleAnnotation={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByTitle('Set the end to the current playhead'))
+    await typeAndSubmit('end at four')
+
+    expect(onSubmit.mock.calls[0][1]).toBe(2)
+    expect(onSubmit.mock.calls[0][2]).toBe(4)
+  })
+
+  it('refuses an end not after the start, without calling onSubmit', async () => {
+    const { onSubmit } = renderDrawing(2)
+    fireEvent.change(screen.getByLabelText('Annotation end time (seconds)'), { target: { value: '1' } })
+    expect(screen.getByText('End time must be after start time.')).toBeInTheDocument()
+
+    const textarea = screen.getByPlaceholderText('Leave your comment...')
+    fireEvent.change(textarea, { target: { value: 'bad range' } })
+    fireEvent.keyDown(textarea, { key: 'Enter' })
+    await waitFor(() => expect(onSubmit).not.toHaveBeenCalled())
+    expect(useReviewStore.getState().activeAnnotation).toBeNull()
+    // The drawing is not thrown away by a rejected range.
+    expect(useReviewStore.getState().pendingAnnotation).toEqual({ objects: [{ type: 'path' }] })
+    expect(screen.getByTestId('annotation-range-editor')).toBeInTheDocument()
+  })
+
+  it('a plain text comment has no range editor and still submits no end time', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(
+      <CommentInput assetId="a1" projectId="p1" assetType="video" onSubmit={onSubmit} playheadTimeOverride={2} />,
+    )
+    expect(screen.queryByTestId('annotation-range-editor')).not.toBeInTheDocument()
+    await typeAndSubmit('just text')
+    expect(onSubmit.mock.calls[0][1]).toBe(2)
+    expect(onSubmit.mock.calls[0][2]).toBeUndefined()
+  })
+})

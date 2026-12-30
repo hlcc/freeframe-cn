@@ -19,7 +19,8 @@ import { MobileCommentSheet, PEEK_PX, type SheetState } from '@/components/revie
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useLandscapeLayout } from '@/hooks/use-landscape-layout'
 import { useMediaTransport } from '@/hooks/use-media-transport'
-import { formatTimecode } from '@/lib/utils'
+import { cn, formatTimecode } from '@/lib/utils'
+import { isTimeInAnnotationRange } from '@/lib/annotation-time'
 import type { SharePermission } from '@/types'
 import { fetchShareDownloadOptions, handleDownload } from './share-download'
 import { DownloadMenu } from '@/components/shared/download-menu'
@@ -117,7 +118,7 @@ function ShareReviewInner({
 }: any) {
   const t = useT()
   const { asset, versions, isLoading, comments, refetchComments, addComment, togglePlayback } = useReview()
-  const { currentVersion, isDrawingMode, focusedCommentId, playheadTime } = useReviewStore()
+  const { currentVersion, isDrawingMode, focusedCommentId, playheadTime, draftAnnotationRange } = useReviewStore()
   // An asset opens on its comments: that pane is the reason an asset link
   // exists. The folder grid is the surface that starts closed. Below `md` the
   // sheet's peek band stands in for it, as on the project review page.
@@ -452,7 +453,16 @@ function ShareReviewInner({
               overlay={
                 <>
                   {AnnotationOverlay && <AnnotationOverlay key={focusedCommentId ?? 'none'} />}
-                  {isDrawingMode && AnnotationCanvas && <AnnotationCanvas />}
+                  {isDrawingMode && AnnotationCanvas && (
+                    <div
+                      className={cn(
+                        !isTimeInAnnotationRange(draftAnnotationRange, playheadTime) &&
+                          'invisible pointer-events-none',
+                      )}
+                    >
+                      <AnnotationCanvas />
+                    </div>
+                  )}
                 </>
               }
             />
@@ -466,7 +476,16 @@ function ShareReviewInner({
                 annotationCanvas={
                   <>
                     {AnnotationOverlay && <AnnotationOverlay key={focusedCommentId ?? 'none'} />}
-                    {isDrawingMode && AnnotationCanvas && <AnnotationCanvas />}
+                    {isDrawingMode && AnnotationCanvas && (
+                      <div
+                        className={cn(
+                          !isTimeInAnnotationRange(draftAnnotationRange, playheadTime) &&
+                            'invisible pointer-events-none',
+                        )}
+                      >
+                        <AnnotationCanvas />
+                      </div>
+                    )}
                   </>
                 }
               />

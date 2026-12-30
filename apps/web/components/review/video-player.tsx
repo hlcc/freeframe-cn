@@ -442,9 +442,11 @@ export function VideoPlayer({
         case "KeyJ":
           if (shuttleKey) {
             shuttleReverse();
-            // As forward playback does, so a comment's drawing doesn't sit
-            // over frames it wasn't drawn on.
-            setActiveAnnotation(null);
+            // Ranged drawings are hidden by the overlay outside their span;
+            // an untimed one would otherwise sit over moving video.
+            if (!useReviewStore.getState().activeAnnotationRange) {
+              setActiveAnnotation(null);
+            }
           }
           break;
         case "KeyK":

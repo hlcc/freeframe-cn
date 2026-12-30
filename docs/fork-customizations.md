@@ -1,6 +1,6 @@
 # Fork 定制说明
 
-本仓库在 FreeFrame v1.25.0 上游基础上加入四项定制。本文档记录改动落点、行为约定与升级步骤。
+本仓库在 FreeFrame v1.25.0 上游基础上加入五项定制。本文档记录改动落点、行为约定与升级步骤。
 
 ## 1. 简体中文界面（源码级 i18n）
 
@@ -94,6 +94,32 @@
   - 自选缩略图（`packages/transcoder/thumbnail.py`）与自动缩略图都会做同样的识别与映射。
 - **测试**：`apps/api/tests/test_hdr_tone_mapping.py`。
 - **注意**：旧的上传不会自动重转；上传新版本（或重跑转码）后才会得到 SDR 版本。
+
+## 5. 视频标注按时间区间显示（标注时长）
+
+- **问题**：画笔标注被选中后一直显示到视频末尾；绘图过程中画布也整个视频期间可见。
+- **行为**：
+  - 标注的显示区间就是所属评论的 `timecode_start` → `timecode_end`。
+  - **新建标注**：进入画笔模式时默认区间为 `[当前播放位置, +2 秒]`；评论输入框上方的
+    「标注区间」可编辑起点 / 终点（秒），也可点「起点设为当前 / 终点设为当前」。
+    终点必须晚于起点，否则发送按钮禁用并提示；校验失败不会退出绘图模式、不会丢掉已画的标注。
+  - **显示**：普通查看器 / 分享页的 `AnnotationOverlay` 在播放头位于区间外时隐藏；绘图中的
+    `AnnotationCanvas` 在区间外隐藏（`invisible pointer-events-none`，画布与草稿仍保留）。
+    有区间的标注在开始播放时不再强制清除（由时间决定何时显示），无时间区间的标注
+    （图片标注、没有 timecode 的旧数据）仍在播放开始时清除。对比模式按各自 pane-local 时间判定。
+  - **旧数据**：`timecode_end` 为空的标注评论按默认 2 秒窗口（从 `timecode_start` 起算）显示；
+    图片标注（没有 timecode）不受时间限制。
+  - **时间轴**：带 `timecode_end` 的标注评论显示范围条，同时保留可点击的评论头像标记
+    （点它仍会跳到起点并显示标注）。
+- **文件**：`lib/annotation-time.ts`（范围解析 / 默认值 / 可见性判定）、`stores/review-store.ts`
+  （`activeAnnotationRange` / `draftAnnotationRange`）、`comment-input.tsx`（区间编辑器 + 校验）、
+  `comment-panel.tsx` / `progress-bar.tsx`（点击评论 / 标记时带上范围）、`annotation-overlay.tsx`、
+  `video-player.tsx`、`hooks/use-video-player.ts`、`compare/compare-overlay.tsx`、
+  `share/share-review-screen.tsx`、查看器 `page.tsx`（草稿画布在区间外隐藏）。
+- **测试**：`lib/__tests__/annotation-time.test.ts`，以及
+  `components/review/__tests__/comment-input.test.tsx`、`annotation-overlay-frame.test.tsx`、
+  `comment-overrides.test.tsx`、`video-player-shuttle.test.tsx`、`hooks/__tests__/use-video-player-play-retry.test.tsx`、
+  `compare/__tests__/compare-overlay.test.tsx`、`stores/__tests__/review-store.test.ts`。
 
 ## 升级步骤（合并上游时）
 

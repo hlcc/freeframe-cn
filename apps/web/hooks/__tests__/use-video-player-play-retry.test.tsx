@@ -282,3 +282,25 @@ describe('useVideoPlayer: the hls.js side of the first tap', () => {
     expect((video as HTMLVideoElement & { disableRemotePlayback?: boolean }).disableRemotePlayback).toBeUndefined()
   })
 })
+
+describe('useVideoPlayer: annotation ranges survive playback when they have a span', () => {
+  it('keeps a ranged annotation on play and still clears an untimed one', async () => {
+    useReviewStore.setState({
+      activeAnnotation: { shapes: [] },
+      activeAnnotationRange: { start: 2, end: 4 },
+    })
+    const { video } = mount(() => Promise.resolve())
+    await fire(video, 'play')
+    expect(useReviewStore.getState().activeAnnotation).toEqual({ shapes: [] })
+    expect(useReviewStore.getState().activeAnnotationRange).toEqual({ start: 2, end: 4 })
+
+    // An untimed drawing cannot be hidden by the clock, so playback still
+    // takes it off the moving picture.
+    useReviewStore.setState({
+      activeAnnotation: { shapes: [] },
+      activeAnnotationRange: null,
+    })
+    await fire(video, 'play')
+    expect(useReviewStore.getState().activeAnnotation).toBeNull()
+  })
+})

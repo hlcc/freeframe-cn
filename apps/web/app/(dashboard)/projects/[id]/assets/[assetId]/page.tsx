@@ -36,6 +36,7 @@ import { useBreadcrumbStore } from '@/stores/breadcrumb-store'
 import { useViewStore } from '@/stores/view-store'
 import { sortAssets } from '@/lib/sort-assets'
 import { canCompare } from '@/lib/compare-time'
+import { annotationRangeFor, isTimeInAnnotationRange } from '@/lib/annotation-time'
 import { verdictsKey } from '@/lib/verdicts'
 import {
   ArrowLeft,
@@ -70,7 +71,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const { asset, versions, isLoading, refetchComments, refetchVersions, togglePlayback } = useReview()
-  const { currentVersion, isDrawingMode, focusedCommentId, playheadTime, seekTo, setFocusedCommentId, setActiveAnnotation, setCurrentVersion } = useReviewStore()
+  const { currentVersion, isDrawingMode, focusedCommentId, playheadTime, seekTo, setFocusedCommentId, setActiveAnnotation, setCurrentVersion, draftAnnotationRange } = useReviewStore()
   // The thumbnail the menu last set or reset, by version: see videoPoster.
   const [posterAfterChange, setPosterAfterChange] = useState<PosterAfterChange | null>(null)
   const { user, isSuperAdmin } = useAuthStore()
@@ -307,7 +308,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
       seekTo((target as any).timecode_start, true)
     }
     if ((target as any).annotation?.drawing_data) {
-      setActiveAnnotation((target as any).annotation.drawing_data)
+      setActiveAnnotation((target as any).annotation.drawing_data, annotationRangeFor(target as any))
     }
   }, [comments, searchParams, seekTo, setFocusedCommentId, setActiveAnnotation])
 
@@ -501,9 +502,16 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
               <>
                 <AnnotationOverlay key={focusedCommentId ?? 'none'} />
                 {isDrawingMode && (
-                  <AnnotationCanvas
-                    onSave={(data) => setAnnotationData(data)}
-                  />
+                  <div
+                    className={cn(
+                      !isTimeInAnnotationRange(draftAnnotationRange, playheadTime) &&
+                        'invisible pointer-events-none',
+                    )}
+                  >
+                    <AnnotationCanvas
+                      onSave={(data) => setAnnotationData(data)}
+                    />
+                  </div>
                 )}
               </>
             }

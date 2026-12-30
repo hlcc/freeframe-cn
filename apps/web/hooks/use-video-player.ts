@@ -267,7 +267,16 @@ export function useVideoPlayer(
       }
     }
 
-    const onPlay = () => { setIsPlaying(true); if (!detached) setActiveAnnotation(null) }
+    const onPlay = () => {
+      setIsPlaying(true)
+      // A ranged annotation is shown only during its own time span (the
+      // overlay checks the playhead), so it can stay active through playback.
+      // An untimed drawing (an image, or a row without a timecode) still has
+      // to come off as soon as the picture starts moving.
+      if (!detached && !useReviewStore.getState().activeAnnotationRange) {
+        setActiveAnnotation(null)
+      }
+    }
     // Settle the display AND the store on the paused position at once, within
     // a frame of the picture, so a comment written now is anchored there
     // rather than wherever a later update lands. The player's own store sync

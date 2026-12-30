@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { useComments } from '@/hooks/use-comments'
 import { useStreamUrl } from '@/hooks/use-stream-url'
 import { localTime, offsetPairKey, resolveOffsets, type SideTiming } from '@/lib/compare-time'
+import { annotationRangeFor, isTimeInAnnotationRange, type AnnotationTimeRange } from '@/lib/annotation-time'
 import { CompareVersionSelect } from './compare-version-select'
 import { CompareScrubber, type ScrubberMarker } from './compare-scrubber'
 import { useSyncedTransport } from './use-synced-transport'
@@ -98,6 +99,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
   const focusedCommentId = useReviewStore((s) => s.focusedCommentId)
   const setIsDrawingMode = useReviewStore((s) => s.setIsDrawingMode)
   const setPendingAnnotation = useReviewStore((s) => s.setPendingAnnotation)
+  const draftAnnotationRange = useReviewStore((s) => s.draftAnnotationRange)
   const { user } = useAuthStore()
 
   // Isolate compare from the shared review store's annotation/drawing signals:
@@ -298,11 +300,22 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
   // (Authoring is separate — see drawingSide above.)
   const [annotationA, setAnnotationA] = React.useState<Record<string, unknown> | null>(null)
   const [annotationB, setAnnotationB] = React.useState<Record<string, unknown> | null>(null)
+  const [annotationRangeA, setAnnotationRangeA] = React.useState<AnnotationTimeRange | null>(null)
+  const [annotationRangeB, setAnnotationRangeB] = React.useState<AnnotationTimeRange | null>(null)
   const [lastAnnotationSide, setLastAnnotationSide] = React.useState<'a' | 'b' | null>(null)
   const showAnnotationFor = React.useCallback(
-    (side: 'a' | 'b', drawing: Record<string, unknown> | null) => {
-      if (side === 'a') setAnnotationA(drawing)
-      else setAnnotationB(drawing)
+    (
+      side: 'a' | 'b',
+      drawing: Record<string, unknown> | null,
+      range: AnnotationTimeRange | null = null,
+    ) => {
+      if (side === 'a') {
+        setAnnotationA(drawing)
+        setAnnotationRangeA(drawing ? range : null)
+      } else {
+        setAnnotationB(drawing)
+        setAnnotationRangeB(drawing ? range : null)
+      }
       // Showing a drawing claims the wipe stage for this side; clearing one
       // releases it only if this side held it (the other side keeps its claim).
       setLastAnnotationSide((prev) => (drawing ? side : prev === side ? null : prev))
@@ -314,11 +327,15 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
   // trigger (scrubber button, space key) funnels through transport.isPlaying.
   React.useEffect(() => {
     if (!transport.isPlaying) return
-    setAnnotationA(null)
-    setAnnotationB(null)
-    setLastAnnotationSide(null)
+    // Ranged drawings stay selected while playing: the render below hides
+    // them outside their comment's span and shows them again inside it.
+    // Untimed drawings (image annotations, or rows with no timecode) still
+    // come off as soon as the picture moves.
+    if (!annotationRangeA) setAnnotationA(null)
+    if (!annotationRangeB) setAnnotationB(null)
+    if (!annotationRangeA && !annotationRangeB) setLastAnnotationSide(null)
     setDrawingSide(null)
-  }, [transport.isPlaying])
+  }, [transport.isPlaying, annotationRangeA, annotationRangeB])
   // Belt-and-braces: enforce exclusive audio directly on the elements every render.
   // React's muted prop updates are unreliable in some browsers (facebook/react#10389),
   // and HLS re-attachment must never resurrect audio on a muted side.
@@ -359,7 +376,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
       if (side === 'a') setPanelAOpen(true)
       else setPanelBOpen(true)
       const comment = (side === 'a' ? sideA : sideB).comments.find((c) => c.id === marker.id)
-      showAnnotationFor(side, comment?.annotation?.drawing_data ?? null)
+      showAnnotationFor(side, comment?.annotation?.drawing_data ?? null, comment ? annotationRangeFor(comment) : null)
     },
     [transport, timingA.offset, timingB.offset, setFocusedCommentId, setPanelAOpen, setPanelBOpen, sideA, sideB, showAnnotationFor],
   )
@@ -379,6 +396,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
     (v: AssetVersion) => {
       writeParams((p) => { p.set('compare', v.id); p.delete('offA'); p.delete('offB'); p.delete('offFor') })
       setAnnotationA(null)
+      setAnnotationRangeA(null)
       if (lastAnnotationSide === 'a') {
         setLastAnnotationSide(null)
         setFocusedCommentId(null)
@@ -398,6 +416,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
       writeParams((p) => { p.set('right', v.id); p.delete('offA'); p.delete('offB'); p.delete('offFor') })
       setCurrentVersion(v)
       setAnnotationB(null)
+      setAnnotationRangeB(null)
       if (lastAnnotationSide === 'b') {
         setLastAnnotationSide(null)
         setFocusedCommentId(null)
@@ -408,6 +427,21 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
 
   // Shared zoom/pan for image modes
   const transform = useSharedTransform()
+
+  // The time an annotation on each pane is compared against is that pane's
+  // own local time: compare offsets shift the shared transport clock, but a
+  // comment's timecodes (and so its visible range) were recorded in its
+  // version's time.
+  const paneTimeA = isVideo ? localTime(transport.t, timingA) : 0
+  const paneTimeB = isVideo ? localTime(transport.t, timingB) : 0
+  const annotationAVisible =
+    annotationA && isTimeInAnnotationRange(annotationRangeA, paneTimeA) ? annotationA : null
+  const annotationBVisible =
+    annotationB && isTimeInAnnotationRange(annotationRangeB, paneTimeB) ? annotationB : null
+  const draftCanvasVisible = isTimeInAnnotationRange(
+    draftAnnotationRange,
+    drawingSide === 'a' ? paneTimeA : paneTimeB,
+  )
 
   // Video wipe: divider position (percent of the stage) and the stage the
   // divider is dragged across.
@@ -600,8 +634,8 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                       aspect-fits itself to the rendered video box within
                       video.parentElement = this pane container (relative). */}
                   <VideoFrameConstraint videoRef={transport.playerA.videoRef}>
-                    <AnnotationOverlay key={`a-${focusedCommentId ?? 'none'}`} annotation={annotationA} />
-                    {drawingSide === 'a' && <AnnotationCanvas />}
+                    <AnnotationOverlay key={`a-${focusedCommentId ?? 'none'}`} annotation={annotationAVisible} />
+                    <div className={cn(!draftCanvasVisible && 'invisible pointer-events-none')}>{drawingSide === 'a' && <AnnotationCanvas />}</div>
                   </VideoFrameConstraint>
                   {errA && <span className="absolute text-[12px] text-text-tertiary">{t("Stream unavailable for {{badge}}", { badge: badgeA })}</span>}
                 </div>
@@ -616,8 +650,8 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                 >
                   <video ref={transport.playerB.videoRef} className={videoClass} playsInline muted={audioSide !== 'b'} />
                   <VideoFrameConstraint videoRef={transport.playerB.videoRef}>
-                    <AnnotationOverlay key={`b-${focusedCommentId ?? 'none'}`} annotation={annotationB} />
-                    {drawingSide === 'b' && <AnnotationCanvas />}
+                    <AnnotationOverlay key={`b-${focusedCommentId ?? 'none'}`} annotation={annotationBVisible} />
+                    <div className={cn(!draftCanvasVisible && 'invisible pointer-events-none')}>{drawingSide === 'b' && <AnnotationCanvas />}</div>
                   </VideoFrameConstraint>
                   {errB && <span className="absolute text-[12px] text-text-tertiary">{t("Stream unavailable for {{badge}}", { badge: badgeB })}</span>}
                 </div>
@@ -695,7 +729,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                   // never bleeds onto the other version.
                   <AnnotationOverlay
                     key={`${lastAnnotationSide ?? 'none'}-${focusedCommentId ?? 'none'}`}
-                    annotation={lastAnnotationSide === 'a' ? annotationA : lastAnnotationSide === 'b' ? annotationB : null}
+                    annotation={lastAnnotationSide === 'a' ? annotationAVisible : lastAnnotationSide === 'b' ? annotationBVisible : null}
                   />
                 }
               />
@@ -742,8 +776,8 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                     {/* Image-frame space, not pane space — the two panes letterbox
                         differently whenever the versions differ in aspect ratio. */}
                     <ImageFrameConstraint imgRef={imgARef}>
-                      <AnnotationOverlay key={`a-${focusedCommentId ?? 'none'}`} annotation={annotationA} />
-                      {drawingSide === 'a' && <AnnotationCanvas />}
+                      <AnnotationOverlay key={`a-${focusedCommentId ?? 'none'}`} annotation={annotationAVisible} />
+                      <div className={cn(!draftCanvasVisible && 'invisible pointer-events-none')}>{drawingSide === 'a' && <AnnotationCanvas />}</div>
                     </ImageFrameConstraint>
                   </div>
                 )}
@@ -757,8 +791,8 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img ref={imgBRef} src={urlB} alt={badgeB} className="max-h-full max-w-full object-contain" draggable={false} />
                     <ImageFrameConstraint imgRef={imgBRef}>
-                      <AnnotationOverlay key={`b-${focusedCommentId ?? 'none'}`} annotation={annotationB} />
-                      {drawingSide === 'b' && <AnnotationCanvas />}
+                      <AnnotationOverlay key={`b-${focusedCommentId ?? 'none'}`} annotation={annotationBVisible} />
+                      <div className={cn(!draftCanvasVisible && 'invisible pointer-events-none')}>{drawingSide === 'b' && <AnnotationCanvas />}</div>
                     </ImageFrameConstraint>
                   </div>
                 )}

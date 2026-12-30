@@ -87,7 +87,8 @@ vi.mock('@/hooks/use-video-player', () => ({
 }))
 // Stable fn references (module-level, not recreated per render) so marker-click
 // tests can assert on calls; transportIsPlaying is read at render time.
-const transportSeekTo = vi.fn()
+let transportTime = 12.5
+const transportSeekTo = vi.fn((time: number) => { transportTime = time })
 const transportToggle = vi.fn()
 const transportPause = vi.fn()
 const transportSetIsPlaying = vi.fn()
@@ -103,7 +104,7 @@ vi.mock('../use-synced-transport', () => ({
   useSyncedTransport: (args: (typeof transportCalls)[number]) => (transportCalls.push(args), {
     playerA: { videoRef: { current: null } },
     playerB: { videoRef: { current: null } },
-    t: 12.5, total: 60, isPlaying: transportIsPlaying,
+    t: transportTime, total: 60, isPlaying: transportIsPlaying,
     toggle: transportToggle, pause: transportPause, seekTo: transportSeekTo, setIsPlaying: transportSetIsPlaying,
     stepFrame: transportStepFrame,
   }),
@@ -152,6 +153,7 @@ beforeEach(() => {
   transportSetIsPlaying.mockClear()
   transportStepFrame.mockClear()
   transportIsPlaying = false
+  transportTime = 12.5
   replace.mockReset()
   transportCalls.length = 0
   searchParamsString = 'compare=v-1'
@@ -388,6 +390,7 @@ describe('CompareOverlay marker click', () => {
   it('requests an idempotent pause when already paused', () => {
     commentsByVersion['v-1'] = [makeComment('c2', 'v-1')]
     transportIsPlaying = false
+  transportTime = 12.5
     render(
       <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
     )
@@ -1044,9 +1047,13 @@ describe('CompareOverlay per-pane annotation display', () => {
     expect((screen.getByTestId('wipe-overlay-clip') as HTMLElement).style.clipPath).toBe('inset(0 50% 0 0)')
   })
 
-  it('starting playback clears the shown drawings (normal-player parity)', () => {
+  it('a ranged drawing stays through playback only inside its time span', () => {
     commentsByVersion['v-1'] = [
-      makeComment('c1', 'v-1', { annotation: { id: 'ann1', comment_id: 'c1', drawing_data: DRAWING } }),
+      // An explicit 5–7s span: the mock transport clock follows transportSeekTo.
+      makeComment('c1', 'v-1', {
+        timecode_end: 7,
+        annotation: { id: 'ann1', comment_id: 'c1', drawing_data: DRAWING },
+      }),
     ]
     transportIsPlaying = false
     const { rerender } = render(
@@ -1055,8 +1062,39 @@ describe('CompareOverlay per-pane annotation display', () => {
     fireEvent.click(screen.getByTestId('marker-a-c1'))
     expect(screen.getAllByTestId('annotation-overlay')).toHaveLength(1)
 
-    // Transport flips to playing (scrubber button / space key). Fresh JSX —
-    // an identical element reference would let React bail out of the render.
+    // Playback starts while the playhead is still inside 5–7s: the drawing
+    // remains — the range, not playback, decides now.
+    transportIsPlaying = true
+    rerender(
+      <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
+    )
+    expect(screen.getAllByTestId('annotation-overlay')).toHaveLength(1)
+
+    // Once the playhead passes the end of the span, the drawing is hidden.
+    transportTime = 7.5
+    rerender(
+      <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
+    )
+    expect(screen.queryByTestId('annotation-overlay')).not.toBeInTheDocument()
+  })
+
+  it('an untimed drawing still clears when playback starts', () => {
+    // Image-style annotation: no time span, so the clock cannot hide it.
+    commentsByVersion['v-3'] = [
+      makeComment('c9', 'v-3', {
+        timecode_start: null,
+        annotation: { id: 'ann9', comment_id: 'c9', drawing_data: DRAWING },
+      }),
+    ]
+    transportIsPlaying = false
+    const { rerender } = render(
+      <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
+    )
+    // No timecode means no marker; the comment row (right panel is open by
+    // default) is the entry point.
+    fireEvent.click(screen.getByText('Fix the color grade'))
+    expect(screen.getAllByTestId('annotation-overlay')).toHaveLength(1)
+
     transportIsPlaying = true
     rerender(
       <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
@@ -1081,6 +1119,7 @@ describe('CompareOverlay comment click pause parity', () => {
   it('requests an idempotent pause when already paused', () => {
     commentsByVersion['v-3'] = [makeComment('c3', 'v-3')]
     transportIsPlaying = false
+  transportTime = 12.5
     render(
       <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
     )

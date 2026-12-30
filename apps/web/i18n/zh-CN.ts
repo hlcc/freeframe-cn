@@ -1435,4 +1435,18 @@ export const zhCN: Record<string, string> = {
   "Remove {{name}}": "移除 {{name}}",
   "Remove {{name}}?": "移除 {{name}}？",
   "Members ({{count}})": "成员（{{count}}）",
+
+  // Annotation time range (this fork)
+  "Annotation range": "标注区间",
+  "Start (s)": "起点（秒）",
+  "End (s)": "终点（秒）",
+  "Annotation start time (seconds)": "标注开始时间（秒）",
+  "Annotation end time (seconds)": "标注结束时间（秒）",
+  "Start at playhead": "起点设为当前",
+  "End at playhead": "终点设为当前",
+  "Set the start to the current playhead": "将起点设为当前播放时间",
+  "Set the end to the current playhead": "将终点设为当前播放时间",
+  "The annotation is only shown inside this range.": "标注只在该区间内显示。",
+  "End time must be after start time.": "结束时间必须晚于开始时间。",
+
 }

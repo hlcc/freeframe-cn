@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { stubGeometry, restoreGeometry } from '@/test/geometry'
 
 /**
@@ -33,6 +33,7 @@ vi.mock('fabric', () => ({
 
 import { AnnotationOverlay } from '../annotation-overlay'
 import { MediaFrameContext } from '../media-frame-context'
+import { useReviewStore } from '@/stores/review-store'
 
 /** A Fabric-ish object that records what the overlay sets on it. */
 function makeObject(left: number, top: number) {
@@ -157,4 +158,36 @@ describe('AnnotationOverlay coordinate spaces', () => {
     expect(obj.top).toBe(75)
     expect(obj.scaleY).toBe(1)
   })
+
+  describe('store-driven time range', () => {
+    it('shows a timed annotation only while the playhead is inside [start, end]', () => {
+      useReviewStore.setState({
+        activeAnnotation: { objects: [{}] },
+        activeAnnotationRange: { start: 2, end: 4 },
+        playheadTime: 3,
+      })
+      render(<AnnotationOverlay />)
+      expect(screen.getByTestId('annotation-overlay')).toBeInTheDocument()
+
+      act(() => useReviewStore.getState().setPlayheadTime(4.5))
+      expect(screen.queryByTestId('annotation-overlay')).not.toBeInTheDocument()
+
+      act(() => useReviewStore.getState().setPlayheadTime(1.5))
+      expect(screen.queryByTestId('annotation-overlay')).not.toBeInTheDocument()
+
+      act(() => useReviewStore.getState().setPlayheadTime(4))
+      expect(screen.getByTestId('annotation-overlay')).toBeInTheDocument()
+    })
+
+    it('shows an untimed (image) annotation at any playhead', () => {
+      useReviewStore.setState({
+        activeAnnotation: { objects: [{}] },
+        activeAnnotationRange: null,
+        playheadTime: 99,
+      })
+      render(<AnnotationOverlay />)
+      expect(screen.getByTestId('annotation-overlay')).toBeInTheDocument()
+    })
+  })
+
 })

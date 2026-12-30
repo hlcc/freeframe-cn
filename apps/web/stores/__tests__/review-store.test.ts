@@ -94,4 +94,35 @@ describe('Review store', () => {
     expect(state.activeAnnotation).toEqual({ strokes: [] })
     expect(state.focusedCommentId).toBe('c1')
   })
+  it('keeps the active annotation time range beside the drawing, and clears both on a version change', () => {
+    const v1 = { id: 'v1', version_number: 1 } as any
+    const v2 = { id: 'v2', version_number: 2 } as any
+    const drawing = { objects: [] }
+
+    useReviewStore.getState().setCurrentVersion(v1)
+    useReviewStore.getState().setActiveAnnotation(drawing, { start: 2, end: 4 })
+    expect(useReviewStore.getState().activeAnnotationRange).toEqual({ start: 2, end: 4 })
+
+    useReviewStore.getState().setCurrentVersion(v2)
+    expect(useReviewStore.getState().activeAnnotation).toBeNull()
+    expect(useReviewStore.getState().activeAnnotationRange).toBeNull()
+  })
+
+  it('a later untimed annotation drops the previous range', () => {
+    useReviewStore.getState().setActiveAnnotation({ objects: [] }, { start: 2, end: 4 })
+    useReviewStore.getState().setActiveAnnotation({ objects: [{}] })
+    expect(useReviewStore.getState().activeAnnotationRange).toBeNull()
+    useReviewStore.getState().setActiveAnnotation(null)
+    expect(useReviewStore.getState().activeAnnotation).toBeNull()
+    expect(useReviewStore.getState().activeAnnotationRange).toBeNull()
+  })
+
+  it('holds the draft annotation range separately from the shown annotation', () => {
+    useReviewStore.getState().setDraftAnnotationRange({ start: 2, end: 4 })
+    expect(useReviewStore.getState().draftAnnotationRange).toEqual({ start: 2, end: 4 })
+    expect(useReviewStore.getState().activeAnnotationRange).toBeNull()
+    useReviewStore.getState().reset()
+    expect(useReviewStore.getState().draftAnnotationRange).toBeNull()
+  })
+
 })

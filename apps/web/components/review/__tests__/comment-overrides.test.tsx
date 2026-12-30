@@ -66,7 +66,7 @@ describe('CommentPanel onShowAnnotation', () => {
       />,
     )
     fireEvent.click(screen.getByTitle('Show annotation'))
-    expect(onShow).toHaveBeenCalledWith(DRAWING)
+    expect(onShow).toHaveBeenCalledWith(DRAWING, { start: 2.52, end: 4.52 })
     expect(useReviewStore.getState().activeAnnotation).toBeNull()
   })
 
@@ -83,7 +83,7 @@ describe('CommentPanel onShowAnnotation', () => {
       />,
     )
     fireEvent.click(screen.getByText('Fix the logo'))
-    expect(onShow).toHaveBeenCalledWith(DRAWING)
+    expect(onShow).toHaveBeenCalledWith(DRAWING, { start: 2.52, end: 4.52 })
     expect(useReviewStore.getState().activeAnnotation).toBeNull()
   })
 
@@ -100,7 +100,7 @@ describe('CommentPanel onShowAnnotation', () => {
       />,
     )
     fireEvent.click(screen.getByText('Fix the logo'))
-    expect(onShow).toHaveBeenCalledWith(null)
+    expect(onShow).toHaveBeenCalledWith(null, null)
     expect(useReviewStore.getState().activeAnnotation).toBeNull()
   })
 
@@ -117,7 +117,7 @@ describe('CommentPanel onShowAnnotation', () => {
       />,
     )
     fireEvent.click(screen.getByText(/0:02/))
-    expect(onShow).toHaveBeenCalledWith(DRAWING)
+    expect(onShow).toHaveBeenCalledWith(DRAWING, { start: 2.52, end: 4.52 })
     expect(useReviewStore.getState().activeAnnotation).toBeNull()
   })
 
@@ -133,5 +133,8 @@ describe('CommentPanel onShowAnnotation', () => {
     )
     fireEvent.click(screen.getByTitle('Show annotation'))
     expect(useReviewStore.getState().activeAnnotation).toEqual(DRAWING)
+    // The comment's time span travels with the drawing: a legacy no-end row
+    // gets the default two-second window rather than staying up to the end.
+    expect(useReviewStore.getState().activeAnnotationRange).toEqual({ start: 2.52, end: 4.52 })
   })
 })

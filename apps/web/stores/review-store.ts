@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Asset, AssetVersion } from '@/types'
+import type { AnnotationTimeRange } from '@/lib/annotation-time'
 
 type DrawingTool = 'pen' | 'rectangle' | 'arrow' | 'line'
 export type TimeFormat = 'standard' | 'timecode' | 'frames'
@@ -12,6 +13,10 @@ interface ReviewState {
   focusedCommentId: string | null
   pendingAnnotation: Record<string, unknown> | null
   activeAnnotation: Record<string, unknown> | null
+  /** Comment time span the active annotation is shown for; null = untimed (images). */
+  activeAnnotationRange: AnnotationTimeRange | null
+  /** Range of the drawing being authored, so its canvas can hide outside it. */
+  draftAnnotationRange: AnnotationTimeRange | null
   timeFormat: TimeFormat
   isDrawingMode: boolean
   drawingTool: DrawingTool
@@ -23,7 +28,11 @@ interface ReviewState {
   seekTo: (time: number, pause?: boolean) => void
   setFocusedCommentId: (id: string | null) => void
   setPendingAnnotation: (data: Record<string, unknown> | null) => void
-  setActiveAnnotation: (data: Record<string, unknown> | null) => void
+  setActiveAnnotation: (
+    data: Record<string, unknown> | null,
+    range?: AnnotationTimeRange | null,
+  ) => void
+  setDraftAnnotationRange: (range: AnnotationTimeRange | null) => void
   setTimeFormat: (format: TimeFormat) => void
   toggleDrawingMode: () => void
   setIsDrawingMode: (mode: boolean) => void
@@ -41,6 +50,8 @@ const initialState = {
   focusedCommentId: null,
   pendingAnnotation: null,
   activeAnnotation: null,
+  activeAnnotationRange: null,
+  draftAnnotationRange: null,
   timeFormat: 'timecode' as TimeFormat,
   isDrawingMode: false,
   drawingTool: 'pen' as DrawingTool,
@@ -58,7 +69,12 @@ export const useReviewStore = create<ReviewState>()((set) => ({
   setCurrentVersion: (version: AssetVersion) => {
     set((state) =>
       state.currentVersion != null && state.currentVersion.id !== version.id
-        ? { currentVersion: version, activeAnnotation: null, focusedCommentId: null }
+        ? {
+            currentVersion: version,
+            activeAnnotation: null,
+            activeAnnotationRange: null,
+            focusedCommentId: null,
+          }
         : { currentVersion: version },
     )
   },
@@ -79,8 +95,12 @@ export const useReviewStore = create<ReviewState>()((set) => ({
     set({ pendingAnnotation: data })
   },
 
-  setActiveAnnotation: (data: Record<string, unknown> | null) => {
-    set({ activeAnnotation: data })
+  setActiveAnnotation: (data, range = null) => {
+    set({ activeAnnotation: data, activeAnnotationRange: data ? range : null })
+  },
+
+  setDraftAnnotationRange: (range) => {
+    set({ draftAnnotationRange: range })
   },
 
   setTimeFormat: (format: TimeFormat) => {

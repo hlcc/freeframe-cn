@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react'
 import { useReviewStore } from '@/stores/review-store'
 import { MediaFrameContext, MEDIA_FRAME_SPACE } from './media-frame-context'
 import { containBox } from '@/lib/media-frame'
+import { isTimeInAnnotationRange } from '@/lib/annotation-time'
 
 interface AnnotationOverlayProps {
   /**
@@ -19,7 +20,15 @@ interface AnnotationOverlayProps {
  */
 export function AnnotationOverlay({ annotation }: AnnotationOverlayProps = {}) {
   const storeActiveAnnotation = useReviewStore((s) => s.activeAnnotation)
-  const active = annotation !== undefined ? annotation : storeActiveAnnotation
+  const storeRange = useReviewStore((s) => s.activeAnnotationRange)
+  const storePlayhead = useReviewStore((s) => s.playheadTime)
+  const storeDriven = annotation === undefined
+  const active = storeDriven ? storeActiveAnnotation : annotation
+  // Store-driven overlays (the normal viewer and share review) are tied to
+  // their comment's time span: the drawing is hidden before its start and
+  // after its end. Compare passes an explicit per-pane annotation + the pane's
+  // own clock, so its visibility is decided there.
+  const visible = !!active && (!storeDriven || isTimeInAnnotationRange(storeRange, storePlayhead))
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const legacyFrame = React.useContext(MediaFrameContext)
@@ -42,7 +51,7 @@ export function AnnotationOverlay({ annotation }: AnnotationOverlayProps = {}) {
   }, [active])
 
   useEffect(() => {
-    if (!active || !canvasRef.current || !containerRef.current) return
+    if (!visible || !active || !canvasRef.current || !containerRef.current) return
 
     let disposed = false
     let fabricCanvas: any = null
@@ -130,9 +139,9 @@ export function AnnotationOverlay({ annotation }: AnnotationOverlayProps = {}) {
         try { fabricCanvas.dispose() } catch { /* ignore */ }
       }
     }
-  }, [active, legacyFrame, boxSize])
+  }, [active, visible, legacyFrame, boxSize])
 
-  if (!active) return null
+  if (!visible || !active) return null
 
   return (
     <div

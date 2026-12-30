@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Hls from 'hls.js'
 import { cn, formatTimecode } from '@/lib/utils'
+import { annotationRangeFor } from '@/lib/annotation-time'
 import { useReviewStore } from '@/stores/review-store'
 import type { Comment } from '@/types'
 import { Avatar } from '@/components/shared/avatar'
@@ -193,7 +194,7 @@ function CommentMarker({
     }
     setFocusedCommentId(comment.id)
     if ((comment as any).annotation?.drawing_data) {
-      setActiveAnnotation((comment as any).annotation.drawing_data)
+      setActiveAnnotation((comment as any).annotation.drawing_data, annotationRangeFor(comment as any))
     } else {
       setActiveAnnotation(null)
     }
@@ -386,9 +387,14 @@ export function ProgressBar({
     [endDrag],
   )
 
-  // Separate timecoded comments
+  // Separate timecoded comments. An annotated comment now always carries an
+  // end (its visible span): it gets the range bar below AND its avatar marker,
+  // so the drawing can still be opened from the timeline.
   const pointMarkers = comments.filter(
-    (c) => c.timecode_start !== null && c.timecode_end === null && !c.resolved,
+    (c) =>
+      c.timecode_start !== null &&
+      !c.resolved &&
+      (c.timecode_end === null || !!(c as any).annotation),
   )
   const rangeMarkers = comments.filter(
     (c) => c.timecode_start !== null && c.timecode_end !== null && !c.resolved,
