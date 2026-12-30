@@ -18,7 +18,11 @@ from .ffmpeg_transcoder import (
     _PRIMARY_VIDEO_STREAM,
     _THUMB_GEOMETRY,
     _dovi_profile,
+    _frame_has_hdr_metadata,
+    _hdr_frame_probe_cmd,
+    _hdr_probe_needed,
     _thumbnail_filter,
+    _untagged_hdr_transfer,
 )
 from .input_policy import upload_input_args
 from .redact import redact_presigned_urls
@@ -129,7 +133,26 @@ def render_frame(
 
     is_hdr = stream.get("color_transfer") in _HDR_TRANSFERS
     dv_software = _dovi_profile(stream) == 5
-    vf = _thumbnail_filter(is_hdr, dv_software, pick=False)
+    # A chosen frame of a deep-colour source with its transfer tag missing is
+    # probed the same way the transcode does (see _untagged_hdr_transfer), so
+    # the thumbnail it replaces is not the only SDR picture of an HDR clip.
+    hdr_transfer = None
+    if not is_hdr and _hdr_probe_needed(stream):
+        has_frame_metadata = False
+        try:
+            frame_probe = _run(
+                _hdr_frame_probe_cmd(input_url, local=local),
+                timeout=_FRAME_TIMEOUT_SECONDS,
+                failure="The original could not be read",
+            )
+            has_frame_metadata = _frame_has_hdr_metadata(json.loads(frame_probe or "{}"))
+        except Exception:
+            has_frame_metadata = False
+        hdr_transfer = _untagged_hdr_transfer(
+            stream, has_frame_metadata=has_frame_metadata,
+        )
+        is_hdr = hdr_transfer is not None
+    vf = _thumbnail_filter(is_hdr, dv_software, pick=False, hdr_transfer=hdr_transfer)
     out = Path(out_path)
     tail = [
         "-map", f"0:{_PRIMARY_VIDEO_STREAM}",

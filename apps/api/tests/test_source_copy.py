@@ -36,6 +36,7 @@ def _transcode(
     remux_fails: bool = False,
     hls_commands: int = 1,
     first_packet: dict | None = None,
+    frame_side_data: list[dict] | None = None,
 ):
     """Run a transcode with everything mocked; return (hls command, result).
 
@@ -61,7 +62,14 @@ def _transcode(
                 cmd[cmd.index("-select_streams") + 1]
                 if "-select_streams" in cmd else ""
             )
-            if entries.startswith("packet="):
+            if "-show_frames" in cmd:
+                # The frame-level HDR metadata probe (deep-colour source with
+                # no transfer tag). `frame_side_data` is what the first frame
+                # reports; the default is an ordinary frame with none.
+                mock.stdout = json.dumps({
+                    "frames": [{"side_data_list": frame_side_data or []}],
+                })
+            elif entries.startswith("packet="):
                 # Sync samples, plus one ordinary frame so the "K" filter is
                 # doing something rather than counting every packet.
                 mock.stdout = json.dumps({

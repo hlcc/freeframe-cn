@@ -1,6 +1,6 @@
 # Fork 定制说明
 
-本仓库在 FreeFrame v1.25.0 上游基础上加入三项定制。本文档记录改动落点、行为约定与升级步骤。
+本仓库在 FreeFrame v1.25.0 上游基础上加入四项定制。本文档记录改动落点、行为约定与升级步骤。
 
 ## 1. 简体中文界面（源码级 i18n）
 
@@ -67,6 +67,34 @@
 
 ![查看器 Fields 标签（中文界面，v1 已通过；切到 v2 时上传者与审核状态随版本变化）](images/fork-zh-fields.png)
 
+## 4. HDR 视频自动转 SDR（色调映射）
+
+- **目标**：HDR10（PQ）/ HLG / Dolby Vision 视频上传后，转码时自动 tone-map 为 Rec.709 SDR，
+  输出带 `color_primaries=bt709` / `color_trc=bt709` / `colorspace=bt709`，任何浏览器与 SDR
+  设备都能正确显示颜色。
+- **滤镜链**（CPU 与硬件后端同一条）：`format=p010 → zscale=t=linear:npl=100 →
+  format=gbrpf32le → zscale=p=bt709 → tonemap=tonemap=mobius:desat=0 →
+  zscale=t=bt709:m=bt709:r=tv → format=yuv420p10le`，再由各清晰度 `scale` 到
+  `yuv420p`（默认 `h264_8`）。Dolby Vision profile 5 仍走 libplacebo 分支，
+  缩略图使用同一条映射链。
+- **默认开启**：`TRANSCODER_HDR=convert`（默认；`preserve` 保留 HDR 传输特性）。
+  已补到 `.env.example`；该变量由 worker 读取。
+- **本次补上的缺口**：
+  - 原先只按 `color_transfer` 判断 HDR。某些导出会丢掉 transfer 标记（`-show_streams`
+    里为空 / `unknown`）：这样的 10-bit HDR 会被当成 SDR 直接重编码，颜色发灰。
+    现在对 `10-bit+ 且无/unknown transfer` 的流多探测一次首帧 HDR10 元数据
+    （`Mastering display metadata` / `Content light level metadata`）→ 按 PQ（`smpte2084`）
+    处理；没有元数据但带 BT.2020 信号（`color_space` 为 `bt2020nc` / `bt2020c` 或
+    `color_primaries=bt2020`）→ 按 HLG（`arib-std-b67`）处理。推理出的源在 `zscale` 中显式
+    写全输入/中间 tags（`pin=bt2020:tin=...:min=bt2020nc:p=bt2020:t=linear:m=bt2020nc:r=tv`），
+    避免 zscale 报 "no path between colorspaces"。
+  - 带正常 SDR transfer（如 `bt709`）的 BT.2020 宽色域视频仍不当作 HDR；8-bit 未标记源也
+    不会被误判。首帧探测只发生在有歧义的深色深流上，已带 HDR 标记或普通 SDR 不受影响、
+    不增加探测。
+  - 自选缩略图（`packages/transcoder/thumbnail.py`）与自动缩略图都会做同样的识别与映射。
+- **测试**：`apps/api/tests/test_hdr_tone_mapping.py`。
+- **注意**：旧的上传不会自动重转；上传新版本（或重跑转码）后才会得到 SDR 版本。
+
 ## 升级步骤（合并上游时）
 
 1. 合并上游 `main`。文字改动会与上游冲突（因为源码里包了 `t()`）：按上游新文案更新
@@ -76,5 +104,6 @@
    - `cd apps/web && pnpm exec tsc --noEmit && pnpm test && pnpm build`
 3. `dictionary-keys.test.ts` 失败会列出缺中文的词条；补到 `apps/web/i18n/zh-CN.ts`。
 4. 确认通知默认值与 Fields 组件挂载仍在（上游若重构 `fieldsBody` / 通知页面，按本文档
-   的落点重新挂接）。
+   的落点重新挂接）；HDR 色调映射的检测/滤镜链在 `packages/transcoder/ffmpeg_transcoder.py`
+   与 `thumbnail.py`，上游若改转码命令需对照本文章节 4。
 5. 本次定制没有新增数据库迁移，无需额外数据迁移。

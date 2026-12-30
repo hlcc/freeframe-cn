@@ -486,6 +486,114 @@ _HDR_TRANSFERS = {"smpte2084", "arib-std-b67", "smpte2094"}
 _HDR_TONEMAP_ALGO = "mobius"
 _HDR_UPLOAD = {"nvenc": "_cuda", "vaapi": "", "qsv": "_qsv"}
 
+# HDR metadata survives tags that go missing. Some encoders and NLE exports
+# keep the HDR10 mastering-display / content-light metadata (or the 10-bit
+# BT.2020 signal) while dropping the PQ/HLG transfer tag, so `-show_streams`
+# reports no transfer at all. Such a file used to be taken for SDR and encoded
+# without tone mapping: the picture stayed HDR and every SDR player showed it
+# washed out or too dark. When a deep-colour stream has no (or an unknown)
+# transfer tag we read the first frame's side data; that extra probe is only
+# paid by those ambiguous files, never by ordinary SDR or properly tagged HDR.
+_HDR_FRAME_SIDE_DATA = {"Mastering display metadata", "Content light level metadata"}
+_DEEP_COLOUR_PIX_FMT = re.compile(r"(?:p|gray|^)(?:0?10|0?12|0?14|0?16)(?:le|be)?$")
+
+
+def _is_deep_colour(stream: dict) -> bool:
+    """10-bit or deeper pixel format (yuv420p10le, p010le, gbrp16le, ...)."""
+    return bool(_DEEP_COLOUR_PIX_FMT.search((stream.get("pix_fmt") or "").lower()))
+
+
+def _hdr_probe_needed(stream: dict) -> bool:
+    """Whether a frame-level HDR metadata probe is warranted for this stream.
+
+    Only deep-colour sources with no transfer tag at all, or ``unknown``, are
+    ambiguous: a real SDR transfer (bt709, bt2020-10, ...) is a statement and
+    is trusted, and 8-bit untagged sources stay untouched for the same reason
+    they always did -- a BT.2020 8-bit SDR file must not be tone-mapped.
+    """
+    transfer = (stream.get("color_transfer") or "").lower()
+    if transfer in _HDR_TRANSFERS:
+        return False
+    if transfer not in ("", "unknown"):
+        return False
+    return _is_deep_colour(stream)
+
+
+def _has_bt2020_signal(stream: dict) -> bool:
+    """Whether the stream's primaries / matrix are BT.2020 (the HDR gamut)."""
+    return (
+        (stream.get("color_primaries") or "").lower() == "bt2020"
+        or (stream.get("color_space") or "").lower() in {"bt2020nc", "bt2020c"}
+    )
+
+
+def _frame_has_hdr_metadata(data: dict) -> bool:
+    """Whether an ffprobe frame listing carries HDR10 mastering metadata."""
+    for frame in data.get("frames") or []:
+        for side_data in frame.get("side_data_list") or []:
+            if (
+                isinstance(side_data, dict)
+                and side_data.get("side_data_type") in _HDR_FRAME_SIDE_DATA
+            ):
+                return True
+    return False
+
+
+def _untagged_hdr_transfer(
+    stream: dict, *, has_frame_metadata: bool,
+) -> Optional[str]:
+    """The transfer an HDR source lost, inferred from what is left of its tags.
+
+    Mastering-display / content-light metadata is an HDR10 (PQ) statement, so
+    it means ``smpte2084``. With no metadata, a 10-bit BT.2020 stream with no
+    transfer is treated as HLG: HLG is the camera / phone form that is most
+    often stripped of its tags, and a stream without a bt2020 signal is left
+    alone rather than guessed at.
+    """
+    if not _hdr_probe_needed(stream):
+        return None
+    if has_frame_metadata:
+        return "smpte2084"
+    if _has_bt2020_signal(stream):
+        return "arib-std-b67"
+    return None
+
+
+def _hdr_frame_probe_cmd(input_url: str, *, local: bool = False) -> list[str]:
+    """ffprobe command for the first frame's side data (HDR10 metadata)."""
+    return [
+        "ffprobe", "-v", "error", "-print_format", "json",
+        *upload_input_args(local=local),
+        "-select_streams", _PRIMARY_VIDEO_STREAM,
+        "-read_intervals", "%+#1",
+        "-show_frames", "-show_entries", "frame=side_data_list",
+        input_url,
+    ]
+
+
+def _hdr_tone_map_chain(explicit_transfer: Optional[str] = None) -> str:
+    """The zscale -> tonemap -> zscale chain that converts HDR to Rec.709 SDR.
+
+    With ``explicit_transfer`` set, the source's colour tags were missing (see
+    ``_untagged_hdr_transfer``): spell out the input and intermediate tags so
+    zscale has a complete path between colourspaces instead of reporting
+    "no path between colorspaces" on the untouched metadata. Properly tagged
+    sources keep the existing metadata-driven chain byte for byte.
+    """
+    if explicit_transfer:
+        first = (
+            f"zscale=pin=bt2020:tin={explicit_transfer}:min=bt2020nc:"
+            "p=bt2020:t=linear:m=bt2020nc:r=tv:npl=100"
+        )
+    else:
+        first = "zscale=t=linear:npl=100"
+    return (
+        f"{first},format=gbrpf32le,zscale=p=bt709,"
+        f"tonemap=tonemap={_HDR_TONEMAP_ALGO}:desat=0,"
+        "zscale=t=bt709:m=bt709:r=tv"
+    )
+
+
 # Sources the GPU decoders (NVDEC, Intel VAAPI) handle, by codec and pixel
 # format. For anything else -- ProRes, DNxHR, H.264 10-bit, and 4:2:2 H.264 or
 # HEVC, which ffmpeg 7.1's NVDEC never offers whatever the GPU generation --
@@ -606,12 +714,19 @@ _THUMB_GEOMETRY = (
 )
 
 
-def _thumbnail_filter(is_hdr: bool, dv_software: bool, pick: bool = True) -> str:
+def _thumbnail_filter(
+    is_hdr: bool,
+    dv_software: bool,
+    pick: bool = True,
+    hdr_transfer: Optional[str] = None,
+) -> str:
     """The -vf for the poster frame: pick, tone-map, de-squeeze, fit.
 
     `pick=False` skips the `thumbnail` filter's choice of a representative
     frame, for a frame someone chose themselves (#703): the caller seeks to it
     and takes the first frame there, with the same tone mapping and geometry.
+    `hdr_transfer` is passed for a source whose transfer tag was missing; see
+    `_untagged_hdr_transfer` and `_hdr_tone_map_chain`.
     """
     vf = "thumbnail" if pick else "null"
     if dv_software:
@@ -622,11 +737,7 @@ def _thumbnail_filter(is_hdr: bool, dv_software: bool, pick: bool = True) -> str
         # AND the wide gamut (bt2020->bt709 primaries). The older short
         # form (tonemap=mobius only) tone-mapped the curve but left
         # bt2020 primaries, producing a washed-out "log on Rec709" look.
-        vf += (
-            ",format=p010,zscale=t=linear:npl=100,format=gbrpf32le,"
-            "zscale=p=bt709,tonemap=tonemap=" + _HDR_TONEMAP_ALGO + ":desat=0,"
-            "zscale=t=bt709:m=bt709:r=tv"
-        )
+        vf += f",format=p010,{_hdr_tone_map_chain(hdr_transfer)}"
     return f"{vf},{_THUMB_GEOMETRY},format=yuvj420p"
 
 # NVENC constant-quality (CQ) settings, keyed by output mode.
@@ -2148,6 +2259,29 @@ class FFmpegTranscoder(BaseTranscoder):
             # DV (profile 5) is handled separately below. (transfer-only per
             # upstream review #127: bt2020 primaries alone are not an HDR signal.)
             is_hdr = _vid_stream.get("color_transfer") in _HDR_TRANSFERS
+            # A deep-colour source with its transfer tag missing (or "unknown")
+            # is often HDR lost in an export. Probe the first frame for HDR10
+            # mastering metadata, and fall back to the BT.2020 signal as HLG;
+            # see _untagged_hdr_transfer. This extra probe only runs for those
+            # ambiguous streams, never for tagged HDR/SDR or 8-bit footage.
+            hdr_transfer: Optional[str] = None
+            if not is_hdr and _hdr_probe_needed(_vid_stream):
+                has_frame_metadata = False
+                try:
+                    frame_info = self._run(
+                        _hdr_frame_probe_cmd(input_url), timeout=120, label="ffprobe",
+                    )
+                    has_frame_metadata = _frame_has_hdr_metadata(json.loads(frame_info))
+                except Exception:
+                    # A frame probe that cannot be read must not fail an
+                    # otherwise ordinary job; the BT.2020 fallback below still
+                    # applies when the stream carries that signal.
+                    has_frame_metadata = False
+                hdr_transfer = _untagged_hdr_transfer(
+                    _vid_stream, has_frame_metadata=has_frame_metadata,
+                )
+                if hdr_transfer:
+                    is_hdr = True
             dovi_profile = _dovi_profile(_vid_stream)
             hdr_mode = get_hdr_mode()
             # Profile 5 has no usable base layer, so re-encoding must inverse-map
@@ -2395,9 +2529,7 @@ class FFmpegTranscoder(BaseTranscoder):
                     if backend == "cpu":
                         hdr_prefix = f"[0:{_PRIMARY_VIDEO_STREAM}]format=p010"
                         if tone_map:
-                            hdr_prefix += (",zscale=t=linear:npl=100,format=gbrpf32le,"
-                                           f"zscale=p=bt709,tonemap=tonemap={_HDR_TONEMAP_ALGO}:desat=0,"
-                                           f"zscale=t=bt709:m=bt709:r=tv,format=yuv420p10le")
+                            hdr_prefix += f",{_hdr_tone_map_chain(hdr_transfer)},format=yuv420p10le"
                         hdr_prefix += "[tcpu];"
                         src = "[tcpu]"
                     else:
@@ -2410,9 +2542,7 @@ class FFmpegTranscoder(BaseTranscoder):
                         else:
                             hdr_prefix += "format=p010" if cpu_upload else "hwdownload,format=p010"
                         if tone_map:
-                            hdr_prefix += (",zscale=t=linear:npl=100,format=gbrpf32le,"
-                                           f"zscale=p=bt709,tonemap=tonemap={_HDR_TONEMAP_ALGO}:desat=0,"
-                                           f"zscale=t=bt709:m=bt709:r=tv,format=yuv420p10le")
+                            hdr_prefix += f",{_hdr_tone_map_chain(hdr_transfer)},format=yuv420p10le"
                         hdr_prefix += f"[tcpu];[tcpu]hwupload{_HDR_UPLOAD.get(backend, '')}[t];"
                         src = "[t]"
                 elif memory_decode:
@@ -2609,11 +2739,11 @@ class FFmpegTranscoder(BaseTranscoder):
                     for stream_index in range(len(qualities)):
                         color_args += [
                             f"-color_primaries:v:{stream_index}",
-                            _vid_stream.get("color_primaries", "bt2020"),
+                            _vid_stream.get("color_primaries") or "bt2020",
                             f"-color_trc:v:{stream_index}",
-                            _vid_stream.get("color_transfer", "smpte2084"),
+                            _vid_stream.get("color_transfer") or hdr_transfer or "smpte2084",
                             f"-colorspace:v:{stream_index}",
-                            _vid_stream.get("color_space", "bt2020nc"),
+                            _vid_stream.get("color_space") or "bt2020nc",
                         ]
                 ffmpeg_cmd += color_args
                 segment_dir = hls_dir / "%v"
@@ -2804,7 +2934,7 @@ class FFmpegTranscoder(BaseTranscoder):
 
             # 6. Generate and upload thumbnail (using streaming URL)
             thumb_path = work_dir / "thumb_0001.jpg"
-            thumb_vf = _thumbnail_filter(is_hdr, dv_software)
+            thumb_vf = _thumbnail_filter(is_hdr, dv_software, hdr_transfer=hdr_transfer)
             thumb_cmd = [
                 "ffmpeg", "-y", *upload_input_args(), "-i", input_url,
                 "-vf", thumb_vf, "-q:v", "2", "-frames:v", "1",
