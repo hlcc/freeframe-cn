@@ -42,6 +42,10 @@ class Annotation(Base):
     drawing_data: Mapped[dict] = mapped_column(JSONB, nullable=False)
     frame_number: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     carousel_position: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # Visible spans: [{"start": seconds, "end": seconds}, ...]. Null on rows
+    # saved before range lists existed; the client then falls back to the
+    # comment's own timecode_start/timecode_end.
+    ranges: Mapped[Optional[list]] = mapped_column(JSONB, nullable=True)
 
 class CommentAttachment(Base):
     __tablename__ = "comment_attachments"

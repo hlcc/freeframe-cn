@@ -350,3 +350,81 @@ def test_what_xml_cannot_hold_is_left_out_of_the_file(world, fmt):
     assert r.status_code == 200, r.text
     ET.fromstring(r.content)
     assert "Guest: before \u00e9\U0001f3ac" in r.text and "after" in r.text
+
+
+# ── annotation ranges ────────────────────────────────────────────────────────
+
+def test_an_annotation_can_carry_multiple_visible_ranges(world):
+    """One drawing may be shown in several non-contiguous time spans."""
+    ranges = [{"start": 2.0, "end": 4.0}, {"start": 8.0, "end": 10.0}]
+    r = world.member.post(
+        f"/assets/{world.asset.id}/comments",
+        json={
+            "body": "circle in two places",
+            "version_id": str(world.version.id),
+            "timecode_start": 2.0,
+            "timecode_end": 10.0,
+            "annotation": {"drawing_data": {"objects": []}, "ranges": ranges},
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["annotation"]["ranges"] == ranges
+
+    [listed] = world.member.get(
+        f"/assets/{world.asset.id}/comments?version_id={world.version.id}"
+    ).json()
+    assert listed["annotation"]["ranges"] == ranges
+
+
+def test_a_legacy_single_range_annotation_gets_its_ranges_backfilled(world):
+    """An older client sends only start/end; the response still has a range list."""
+    r = world.member.post(
+        f"/assets/{world.asset.id}/comments",
+        json={
+            "body": "one span",
+            "version_id": str(world.version.id),
+            "timecode_start": 2.0,
+            "timecode_end": 5.0,
+            "annotation": {"drawing_data": {"objects": []}},
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["annotation"]["ranges"] == [{"start": 2.0, "end": 5.0}]
+
+
+@pytest.mark.parametrize("ranges", [
+    [{"start": 4.0, "end": 4.0}],
+    [{"start": 5.0, "end": 2.0}],
+    [{"start": -1.0, "end": 2.0}],
+    [{"start": 2.0, "end": 1234567890.0}],
+])
+def test_annotation_ranges_must_be_sane(world, ranges):
+    r = world.member.post(
+        f"/assets/{world.asset.id}/comments",
+        json={
+            "body": "bad ranges",
+            "version_id": str(world.version.id),
+            "annotation": {"drawing_data": {"objects": []}, "ranges": ranges},
+        },
+    )
+    assert r.status_code == 422, r.text
+    assert world.bodies() == []
+
+
+def test_a_guest_comment_can_carry_annotation_ranges(world):
+    ranges = [{"start": 1.0, "end": 2.5}, {"start": 6.0, "end": 7.5}]
+    r = world.guest.post(
+        f"/share/{world.link.token}/comment",
+        json={
+            "body": "guest circle",
+            "guest_email": "guest@example.com",
+            "guest_name": "Guest",
+            "timecode_start": 1.0,
+            "timecode_end": 7.5,
+            "annotation": {"drawing_data": {"objects": []}, "ranges": ranges},
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["annotation"]["ranges"] == ranges
+    [listed] = world.guest.get(f"/share/{world.link.token}/comments").json()
+    assert listed["annotation"]["ranges"] == ranges

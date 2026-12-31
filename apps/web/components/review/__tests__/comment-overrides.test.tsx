@@ -66,7 +66,7 @@ describe('CommentPanel onShowAnnotation', () => {
       />,
     )
     fireEvent.click(screen.getByTitle('Show annotation'))
-    expect(onShow).toHaveBeenCalledWith(DRAWING, { start: 2.52, end: 4.52 })
+    expect(onShow).toHaveBeenCalledWith(DRAWING, [{ start: 2.52, end: 4.52 }])
     expect(useReviewStore.getState().activeAnnotation).toBeNull()
   })
 
@@ -83,7 +83,7 @@ describe('CommentPanel onShowAnnotation', () => {
       />,
     )
     fireEvent.click(screen.getByText('Fix the logo'))
-    expect(onShow).toHaveBeenCalledWith(DRAWING, { start: 2.52, end: 4.52 })
+    expect(onShow).toHaveBeenCalledWith(DRAWING, [{ start: 2.52, end: 4.52 }])
     expect(useReviewStore.getState().activeAnnotation).toBeNull()
   })
 
@@ -117,7 +117,7 @@ describe('CommentPanel onShowAnnotation', () => {
       />,
     )
     fireEvent.click(screen.getByText(/0:02/))
-    expect(onShow).toHaveBeenCalledWith(DRAWING, { start: 2.52, end: 4.52 })
+    expect(onShow).toHaveBeenCalledWith(DRAWING, [{ start: 2.52, end: 4.52 }])
     expect(useReviewStore.getState().activeAnnotation).toBeNull()
   })
 
@@ -135,6 +135,43 @@ describe('CommentPanel onShowAnnotation', () => {
     expect(useReviewStore.getState().activeAnnotation).toEqual(DRAWING)
     // The comment's time span travels with the drawing: a legacy no-end row
     // gets the default two-second window rather than staying up to the end.
-    expect(useReviewStore.getState().activeAnnotationRange).toEqual({ start: 2.52, end: 4.52 })
+    expect(useReviewStore.getState().activeAnnotationRanges).toEqual([{ start: 2.52, end: 4.52 }])
+  })
+})
+
+describe('CommentPanel multi-range annotations', () => {
+  it('shows every range on the comment badge and sends the whole list with the drawing', () => {
+    const onShow = vi.fn()
+    const onSeek = vi.fn()
+    render(
+      <CommentPanel
+        comments={[{
+          ...(annotatedComment() as Record<string, unknown>),
+          timecode_start: 2,
+          timecode_end: 10,
+          annotation: {
+            id: 'ann1', comment_id: 'c1', drawing_data: DRAWING,
+            ranges: [{ start: 2, end: 4 }, { start: 8, end: 10 }],
+          },
+        } as never]}
+        onResolve={noop} onDelete={noop}
+        onAddReaction={noop} onRemoveReaction={noop}
+        onReply={() => {}}
+        onSeekToTimecode={onSeek}
+        onShowAnnotation={onShow}
+      />,
+    )
+    const badge = screen.getByTitle('Jump to timecode')
+    expect(badge.textContent).toContain('0:02')
+    expect(badge.textContent).toContain('0:04')
+    expect(badge.textContent).toContain('0:08')
+    expect(badge.textContent).toContain('0:10')
+
+    fireEvent.click(badge)
+    expect(onSeek).toHaveBeenCalledWith(2, true)
+    expect(onShow).toHaveBeenCalledWith(DRAWING, [
+      { start: 2, end: 4 },
+      { start: 8, end: 10 },
+    ])
   })
 })

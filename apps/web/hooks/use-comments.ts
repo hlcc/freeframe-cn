@@ -3,6 +3,7 @@
 import useSWR from 'swr'
 import { api } from '@/lib/api'
 import type { Comment, Annotation, CommentReaction } from '@/types'
+import type { AnnotationTimeRange } from '@/lib/annotation-time'
 import { tNow } from '@/i18n'
 
 // ─── Extended comment type with nested data ───────────────────────────────────
@@ -33,6 +34,7 @@ interface CreateCommentPayload {
     drawing_data: Record<string, unknown>
     frame_number?: number
     carousel_position?: number
+    ranges?: AnnotationTimeRange[]
   }
   parent_id?: string
   visibility?: string
@@ -87,6 +89,7 @@ export function useComments(assetId: string | null, versionId: string | null) {
     parentId?: string,
     visibility?: string,
     mentionUserIds?: string[],
+    annotationRanges?: AnnotationTimeRange[],
   ): Promise<CommentWithReplies> {
     if (!assetId) throw new Error(tNow('No asset selected'))
     if (!versionId) throw new Error(tNow('No version selected'))
@@ -94,7 +97,12 @@ export function useComments(assetId: string | null, versionId: string | null) {
     const payload: CreateCommentPayload = { body, version_id: versionId }
     if (timecodeStart !== undefined) payload.timecode_start = timecodeStart
     if (timecodeEnd !== undefined) payload.timecode_end = timecodeEnd
-    if (annotationData) payload.annotation = { drawing_data: annotationData }
+    if (annotationData) {
+      payload.annotation = {
+        drawing_data: annotationData,
+        ...(annotationRanges && annotationRanges.length ? { ranges: annotationRanges } : {}),
+      }
+    }
     if (parentId) payload.parent_id = parentId
     if (visibility) payload.visibility = visibility
     if (mentionUserIds?.length) (payload as any).mention_user_ids = mentionUserIds

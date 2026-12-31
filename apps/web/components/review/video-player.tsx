@@ -444,7 +444,7 @@ export function VideoPlayer({
             shuttleReverse();
             // Ranged drawings are hidden by the overlay outside their span;
             // an untimed one would otherwise sit over moving video.
-            if (!useReviewStore.getState().activeAnnotationRange) {
+            if (!useReviewStore.getState().activeAnnotationRanges?.length) {
               setActiveAnnotation(null);
             }
           }

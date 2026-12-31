@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, fireEvent } from '@testing-library/react'
 import { ProgressBar } from '../progress-bar'
+import { useReviewStore } from '@/stores/review-store'
 
 describe('ProgressBar scrubbing', () => {
   beforeEach(() => {
@@ -125,5 +126,136 @@ describe('ProgressBar scrubbing', () => {
 
     fireEvent.pointerMove(track, { pointerId: 1, clientX: 500 })
     expect(tooltip.style.left).toBe('200px')
+  })
+})
+
+describe('ProgressBar annotation range handles', () => {
+  beforeEach(() => {
+    useReviewStore.getState().reset()
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 4,
+      width: 200,
+      height: 4,
+      x: 0,
+      y: 0,
+      toJSON() {},
+    })
+  })
+
+  afterEach(() => {
+    useReviewStore.getState().reset()
+    vi.restoreAllMocks()
+  })
+
+  it('replaces the playhead thumb with two edge handles per draft range', () => {
+    useReviewStore.getState().setDraftAnnotationRanges('owner-a', [
+      { start: 20, end: 40 },
+      { start: 60, end: 80 },
+    ])
+    const { getByTestId, queryByTestId, getAllByTestId } = render(
+      <ProgressBar currentTime={10} duration={100} onSeek={vi.fn()} />,
+    )
+    expect(queryByTestId('playhead-thumb')).not.toBeInTheDocument()
+    expect(getByTestId('annotation-range-handle-0-start')).toBeInTheDocument()
+    expect(getByTestId('annotation-range-handle-0-end')).toBeInTheDocument()
+    expect(getByTestId('annotation-range-handle-1-start')).toBeInTheDocument()
+    expect(getByTestId('annotation-range-handle-1-end')).toBeInTheDocument()
+    expect(getAllByTestId('draft-range-span-0')).toHaveLength(1)
+    expect(getAllByTestId('draft-range-span-1')).toHaveLength(1)
+  })
+
+  it('keeps the normal playhead thumb when no annotation is being edited', () => {
+    const { getByTestId, queryByTestId } = render(
+      <ProgressBar currentTime={10} duration={100} onSeek={vi.fn()} />,
+    )
+    expect(getByTestId('playhead-thumb')).toBeInTheDocument()
+    expect(queryByTestId('annotation-range-handle-0-start')).not.toBeInTheDocument()
+  })
+
+  it('drags the start handle, updates only that edge, and seeks to the dragged edge', () => {
+    useReviewStore.getState().setDraftAnnotationRanges('owner-a', [
+      { start: 20, end: 40 },
+      { start: 60, end: 80 },
+    ])
+    const onSeek = vi.fn()
+    const { getByTestId } = render(
+      <ProgressBar currentTime={10} duration={100} onSeek={onSeek} />,
+    )
+    const startHandle = getByTestId('annotation-range-handle-0-start')
+
+    fireEvent.pointerDown(startHandle, { pointerId: 1, clientX: 40, isPrimary: true, button: 0 })
+    expect(onSeek).toHaveBeenLastCalledWith(20)
+    fireEvent.pointerMove(startHandle, { pointerId: 1, clientX: 30 })
+    expect(onSeek).toHaveBeenLastCalledWith(15)
+    fireEvent.pointerUp(startHandle, { pointerId: 1, clientX: 30 })
+    expect(useReviewStore.getState().draftAnnotationRanges).toEqual([
+      { start: 15, end: 40 },
+      { start: 60, end: 80 },
+    ])
+  })
+
+  it('drags the end handle and clamps it between the start and the clip end', () => {
+    useReviewStore.getState().setDraftAnnotationRanges('owner-a', [{ start: 20, end: 40 }])
+    const onSeek = vi.fn()
+    const { getByTestId } = render(
+      <ProgressBar currentTime={10} duration={100} onSeek={onSeek} />,
+    )
+    const endHandle = getByTestId('annotation-range-handle-0-end')
+
+    fireEvent.pointerDown(endHandle, { pointerId: 1, clientX: 80, isPrimary: true, button: 0 })
+    fireEvent.pointerMove(endHandle, { pointerId: 1, clientX: 160 })
+    expect(onSeek).toHaveBeenLastCalledWith(80)
+    expect(useReviewStore.getState().draftAnnotationRanges?.[0]).toEqual({ start: 20, end: 80 })
+    fireEvent.pointerUp(endHandle, { pointerId: 1, clientX: 160 })
+
+    // Past the end of the clip: clamped to duration.
+    fireEvent.pointerDown(endHandle, { pointerId: 2, clientX: 160, isPrimary: true, button: 0 })
+    fireEvent.pointerMove(endHandle, { pointerId: 2, clientX: 400 })
+    expect(useReviewStore.getState().draftAnnotationRanges?.[0]).toEqual({ start: 20, end: 100 })
+    fireEvent.pointerUp(endHandle, { pointerId: 2, clientX: 400 })
+  })
+
+  it('a second pointer cannot hijack the range-handle drag', () => {
+    useReviewStore.getState().setDraftAnnotationRanges('owner-a', [{ start: 20, end: 40 }])
+    const { getByTestId } = render(
+      <ProgressBar currentTime={10} duration={100} onSeek={vi.fn()} />,
+    )
+    const startHandle = getByTestId('annotation-range-handle-0-start')
+    fireEvent.pointerDown(startHandle, { pointerId: 1, clientX: 40, isPrimary: true, button: 0 })
+    fireEvent.pointerMove(startHandle, { pointerId: 2, clientX: 120 })
+    expect(useReviewStore.getState().draftAnnotationRanges?.[0]).toEqual({ start: 20, end: 40 })
+    fireEvent.pointerMove(startHandle, { pointerId: 1, clientX: 30 })
+    expect(useReviewStore.getState().draftAnnotationRanges?.[0]).toEqual({ start: 15, end: 40 })
+  })
+
+  it('nudges a handle with the arrow keys', () => {
+    useReviewStore.getState().setDraftAnnotationRanges('owner-a', [{ start: 20, end: 40 }])
+    const onSeek = vi.fn()
+    const { getByTestId } = render(
+      <ProgressBar currentTime={10} duration={100} onSeek={onSeek} />,
+    )
+    const endHandle = getByTestId('annotation-range-handle-0-end')
+    fireEvent.keyDown(endHandle, { key: 'ArrowRight' })
+    expect(useReviewStore.getState().draftAnnotationRanges?.[0].end).toBeCloseTo(40.1)
+    fireEvent.keyDown(endHandle, { key: 'ArrowLeft', shiftKey: true })
+    expect(useReviewStore.getState().draftAnnotationRanges?.[0].end).toBeCloseTo(39.1)
+    expect(onSeek).toHaveBeenLastCalledWith(39.1)
+  })
+
+  it('draws one timeline span per range of a multi-range annotation comment', () => {
+    const comment = {
+      id: 'c1',
+      timecode_start: 2,
+      timecode_end: 10,
+      resolved: false,
+      annotation: { ranges: [{ start: 2, end: 4 }, { start: 8, end: 10 }] },
+    } as never
+    const { getAllByTestId } = render(
+      <ProgressBar currentTime={0} duration={100} comments={[comment]} onSeek={vi.fn()} />,
+    )
+    expect(getAllByTestId('comment-range-span')).toHaveLength(2)
   })
 })

@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { useComments } from '@/hooks/use-comments'
 import { useStreamUrl } from '@/hooks/use-stream-url'
 import { localTime, offsetPairKey, resolveOffsets, type SideTiming } from '@/lib/compare-time'
-import { annotationRangeFor, isTimeInAnnotationRange, type AnnotationTimeRange } from '@/lib/annotation-time'
+import { annotationRangesFor, isTimeInAnnotationRanges, type AnnotationTimeRange } from '@/lib/annotation-time'
 import { CompareVersionSelect } from './compare-version-select'
 import { CompareScrubber, type ScrubberMarker } from './compare-scrubber'
 import { useSyncedTransport } from './use-synced-transport'
@@ -99,7 +99,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
   const focusedCommentId = useReviewStore((s) => s.focusedCommentId)
   const setIsDrawingMode = useReviewStore((s) => s.setIsDrawingMode)
   const setPendingAnnotation = useReviewStore((s) => s.setPendingAnnotation)
-  const draftAnnotationRange = useReviewStore((s) => s.draftAnnotationRange)
+  const draftAnnotationRanges = useReviewStore((s) => s.draftAnnotationRanges)
   const { user } = useAuthStore()
 
   // Isolate compare from the shared review store's annotation/drawing signals:
@@ -300,21 +300,21 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
   // (Authoring is separate — see drawingSide above.)
   const [annotationA, setAnnotationA] = React.useState<Record<string, unknown> | null>(null)
   const [annotationB, setAnnotationB] = React.useState<Record<string, unknown> | null>(null)
-  const [annotationRangeA, setAnnotationRangeA] = React.useState<AnnotationTimeRange | null>(null)
-  const [annotationRangeB, setAnnotationRangeB] = React.useState<AnnotationTimeRange | null>(null)
+  const [annotationRangesA, setAnnotationRangesA] = React.useState<AnnotationTimeRange[] | null>(null)
+  const [annotationRangesB, setAnnotationRangesB] = React.useState<AnnotationTimeRange[] | null>(null)
   const [lastAnnotationSide, setLastAnnotationSide] = React.useState<'a' | 'b' | null>(null)
   const showAnnotationFor = React.useCallback(
     (
       side: 'a' | 'b',
       drawing: Record<string, unknown> | null,
-      range: AnnotationTimeRange | null = null,
+      ranges: AnnotationTimeRange[] | null = null,
     ) => {
       if (side === 'a') {
         setAnnotationA(drawing)
-        setAnnotationRangeA(drawing ? range : null)
+        setAnnotationRangesA(drawing ? ranges : null)
       } else {
         setAnnotationB(drawing)
-        setAnnotationRangeB(drawing ? range : null)
+        setAnnotationRangesB(drawing ? ranges : null)
       }
       // Showing a drawing claims the wipe stage for this side; clearing one
       // releases it only if this side held it (the other side keeps its claim).
@@ -331,11 +331,11 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
     // them outside their comment's span and shows them again inside it.
     // Untimed drawings (image annotations, or rows with no timecode) still
     // come off as soon as the picture moves.
-    if (!annotationRangeA) setAnnotationA(null)
-    if (!annotationRangeB) setAnnotationB(null)
-    if (!annotationRangeA && !annotationRangeB) setLastAnnotationSide(null)
+    if (!annotationRangesA?.length) setAnnotationA(null)
+    if (!annotationRangesB?.length) setAnnotationB(null)
+    if (!annotationRangesA?.length && !annotationRangesB?.length) setLastAnnotationSide(null)
     setDrawingSide(null)
-  }, [transport.isPlaying, annotationRangeA, annotationRangeB])
+  }, [transport.isPlaying, annotationRangesA, annotationRangesB])
   // Belt-and-braces: enforce exclusive audio directly on the elements every render.
   // React's muted prop updates are unreliable in some browsers (facebook/react#10389),
   // and HLS re-attachment must never resurrect audio on a muted side.
@@ -376,7 +376,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
       if (side === 'a') setPanelAOpen(true)
       else setPanelBOpen(true)
       const comment = (side === 'a' ? sideA : sideB).comments.find((c) => c.id === marker.id)
-      showAnnotationFor(side, comment?.annotation?.drawing_data ?? null, comment ? annotationRangeFor(comment) : null)
+      showAnnotationFor(side, comment?.annotation?.drawing_data ?? null, comment ? annotationRangesFor(comment) : null)
     },
     [transport, timingA.offset, timingB.offset, setFocusedCommentId, setPanelAOpen, setPanelBOpen, sideA, sideB, showAnnotationFor],
   )
@@ -396,7 +396,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
     (v: AssetVersion) => {
       writeParams((p) => { p.set('compare', v.id); p.delete('offA'); p.delete('offB'); p.delete('offFor') })
       setAnnotationA(null)
-      setAnnotationRangeA(null)
+      setAnnotationRangesA(null)
       if (lastAnnotationSide === 'a') {
         setLastAnnotationSide(null)
         setFocusedCommentId(null)
@@ -416,7 +416,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
       writeParams((p) => { p.set('right', v.id); p.delete('offA'); p.delete('offB'); p.delete('offFor') })
       setCurrentVersion(v)
       setAnnotationB(null)
-      setAnnotationRangeB(null)
+      setAnnotationRangesB(null)
       if (lastAnnotationSide === 'b') {
         setLastAnnotationSide(null)
         setFocusedCommentId(null)
@@ -435,11 +435,11 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
   const paneTimeA = isVideo ? localTime(transport.t, timingA) : 0
   const paneTimeB = isVideo ? localTime(transport.t, timingB) : 0
   const annotationAVisible =
-    annotationA && isTimeInAnnotationRange(annotationRangeA, paneTimeA) ? annotationA : null
+    annotationA && isTimeInAnnotationRanges(annotationRangesA, paneTimeA) ? annotationA : null
   const annotationBVisible =
-    annotationB && isTimeInAnnotationRange(annotationRangeB, paneTimeB) ? annotationB : null
-  const draftCanvasVisible = isTimeInAnnotationRange(
-    draftAnnotationRange,
+    annotationB && isTimeInAnnotationRanges(annotationRangesB, paneTimeB) ? annotationB : null
+  const draftCanvasVisible = isTimeInAnnotationRanges(
+    draftAnnotationRanges,
     drawingSide === 'a' ? paneTimeA : paneTimeB,
   )
 
@@ -555,6 +555,10 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                 projectId={asset.project_id}
                 assetType={asset.asset_type}
                 playheadTimeOverride={isVideo ? localTime(transport.t, timingA) : undefined}
+                onSeekToTime={(time) => {
+                  transport.pause()
+                  transport.seekTo(time + timingA.offset)
+                }}
                 disableAnnotations={!canAuthor}
                 annotationActive={drawingSide === 'a'}
                 onToggleAnnotation={() => toggleDrawing('a')}
@@ -569,6 +573,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                   parentId?: string,
                   visibility?: string,
                   mentionUserIds?: string[],
+                  annotationRanges?: AnnotationTimeRange[],
                 ) => {
                   await sideA.createComment(
                     body,
@@ -578,6 +583,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                     parentId,
                     visibility,
                     mentionUserIds,
+                    annotationRanges,
                   )
                 }}
               />
@@ -695,6 +701,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                 markersB={markersB}
                 timingA={timingA}
                 timingB={timingB}
+                annotationRangeSide={drawingSide}
                 onMarkerClick={handleMarkerClick}
                 labelA={badgeA}
                 labelB={badgeB}
@@ -823,6 +830,10 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                 projectId={asset.project_id}
                 assetType={asset.asset_type}
                 playheadTimeOverride={isVideo ? localTime(transport.t, timingB) : undefined}
+                onSeekToTime={(time) => {
+                  transport.pause()
+                  transport.seekTo(time + timingB.offset)
+                }}
                 disableAnnotations={!canAuthor}
                 annotationActive={drawingSide === 'b'}
                 onToggleAnnotation={() => toggleDrawing('b')}
@@ -837,6 +848,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                   parentId?: string,
                   visibility?: string,
                   mentionUserIds?: string[],
+                  annotationRanges?: AnnotationTimeRange[],
                 ) => {
                   await sideB.createComment(
                     body,
@@ -846,6 +858,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                     parentId,
                     visibility,
                     mentionUserIds,
+                    annotationRanges,
                   )
                 }}
               />

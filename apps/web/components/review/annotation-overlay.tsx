@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from 'react'
 import { useReviewStore } from '@/stores/review-store'
 import { MediaFrameContext, MEDIA_FRAME_SPACE } from './media-frame-context'
 import { containBox } from '@/lib/media-frame'
-import { isTimeInAnnotationRange } from '@/lib/annotation-time'
+import { isTimeInAnnotationRanges } from '@/lib/annotation-time'
 
 interface AnnotationOverlayProps {
   /**
@@ -20,7 +20,7 @@ interface AnnotationOverlayProps {
  */
 export function AnnotationOverlay({ annotation }: AnnotationOverlayProps = {}) {
   const storeActiveAnnotation = useReviewStore((s) => s.activeAnnotation)
-  const storeRange = useReviewStore((s) => s.activeAnnotationRange)
+  const storeRanges = useReviewStore((s) => s.activeAnnotationRanges)
   const storePlayhead = useReviewStore((s) => s.playheadTime)
   const storeDriven = annotation === undefined
   const active = storeDriven ? storeActiveAnnotation : annotation
@@ -28,7 +28,7 @@ export function AnnotationOverlay({ annotation }: AnnotationOverlayProps = {}) {
   // their comment's time span: the drawing is hidden before its start and
   // after its end. Compare passes an explicit per-pane annotation + the pane's
   // own clock, so its visibility is decided there.
-  const visible = !!active && (!storeDriven || isTimeInAnnotationRange(storeRange, storePlayhead))
+  const visible = !!active && (!storeDriven || isTimeInAnnotationRanges(storeRanges, storePlayhead))
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const legacyFrame = React.useContext(MediaFrameContext)

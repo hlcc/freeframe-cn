@@ -41,10 +41,23 @@ def usable_drawing(drawing: dict) -> bool:
     return False
 
 
+class AnnotationRangeData(BaseModel):
+    start: Timecode
+    end: Timecode
+
+    @model_validator(mode="after")
+    def end_after_start(self) -> "AnnotationRangeData":
+        if self.end <= self.start:
+            raise ValueError("annotation range end must be after its start")
+        return self
+
+
 class AnnotationData(BaseModel):
     drawing_data: dict  # Fabric.js canvas JSON
     frame_number: Optional[int] = None
     carousel_position: Optional[int] = None
+    # The spans the drawing is shown for; one comment may have several.
+    ranges: Optional[list[AnnotationRangeData]] = Field(default=None, max_length=50)
 
     @field_validator("drawing_data")
     @classmethod
@@ -85,6 +98,7 @@ class AnnotationResponse(BaseModel):
     drawing_data: dict
     frame_number: Optional[int]
     carousel_position: Optional[int]
+    ranges: Optional[list[AnnotationRangeData]] = None
     model_config = {"from_attributes": True}
 
 # ── Attachments ────────────────────────────────────────────────────────────────

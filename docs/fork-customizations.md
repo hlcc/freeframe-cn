@@ -95,31 +95,56 @@
 - **测试**：`apps/api/tests/test_hdr_tone_mapping.py`。
 - **注意**：旧的上传不会自动重转；上传新版本（或重跑转码）后才会得到 SDR 版本。
 
-## 5. 视频标注按时间区间显示（标注时长）
+## 5. 视频标注按时间区间显示（多区间）
 
 - **问题**：画笔标注被选中后一直显示到视频末尾；绘图过程中画布也整个视频期间可见。
-- **行为**：
-  - 标注的显示区间就是所属评论的 `timecode_start` → `timecode_end`。
-  - **新建标注**：进入画笔模式时默认区间为 `[当前播放位置, +2 秒]`；评论输入框上方的
-    「标注区间」可编辑起点 / 终点（秒），也可点「起点设为当前 / 终点设为当前」。
-    终点必须晚于起点，否则发送按钮禁用并提示；校验失败不会退出绘图模式、不会丢掉已画的标注。
-  - **显示**：普通查看器 / 分享页的 `AnnotationOverlay` 在播放头位于区间外时隐藏；绘图中的
-    `AnnotationCanvas` 在区间外隐藏（`invisible pointer-events-none`，画布与草稿仍保留）。
-    有区间的标注在开始播放时不再强制清除（由时间决定何时显示），无时间区间的标注
-    （图片标注、没有 timecode 的旧数据）仍在播放开始时清除。对比模式按各自 pane-local 时间判定。
-  - **旧数据**：`timecode_end` 为空的标注评论按默认 2 秒窗口（从 `timecode_start` 起算）显示；
-    图片标注（没有 timecode）不受时间限制。
-  - **时间轴**：带 `timecode_end` 的标注评论显示范围条，同时保留可点击的评论头像标记
-    （点它仍会跳到起点并显示标注）。
-- **文件**：`lib/annotation-time.ts`（范围解析 / 默认值 / 可见性判定）、`stores/review-store.ts`
-  （`activeAnnotationRange` / `draftAnnotationRange`）、`comment-input.tsx`（区间编辑器 + 校验）、
-  `comment-panel.tsx` / `progress-bar.tsx`（点击评论 / 标记时带上范围）、`annotation-overlay.tsx`、
-  `video-player.tsx`、`hooks/use-video-player.ts`、`compare/compare-overlay.tsx`、
-  `share/share-review-screen.tsx`、查看器 `page.tsx`（草稿画布在区间外隐藏）。
-- **测试**：`lib/__tests__/annotation-time.test.ts`，以及
-  `components/review/__tests__/comment-input.test.tsx`、`annotation-overlay-frame.test.tsx`、
-  `comment-overrides.test.tsx`、`video-player-shuttle.test.tsx`、`hooks/__tests__/use-video-player-play-retry.test.tsx`、
-  `compare/__tests__/compare-overlay.test.tsx`、`stores/__tests__/review-store.test.ts`。
+  早期实现放在评论框上方的「起点 / 终点（秒）」数字编辑器不够直观，而且把默认起点的
+  小数四舍五入向后进位，会把当前帧挤到自己的区间之外，导致草稿画布被
+  `invisible pointer-events-none` 隐藏、无法在画面上标注。
+- **数据模型**：一条标注可以有**多个**显示区间。区间列表保存在
+  `annotations.ranges`（JSONB，`[{start, end}, ...]`），迁移 `c7a1e2f3d4b5` 新增该列；
+  API 的 `AnnotationData` / `AnnotationResponse` 都带 `ranges`。评论自身的
+  `timecode_start` / `timecode_end` 仍镜像整体跨度（最小 start / 最大 end），
+  供列表排序、筛选、导出等旧逻辑使用。旧客户端只发 start/end 时，服务端自动补成
+  单元素 `ranges`；更早的无 `ranges` 旧行由前端回退到评论的 timecode_start/end。
+- **交互**：
+  - **播放器进度条**：绘制 / 待提交标注期间，原来的单个播放头拖动点换成每个区间的
+    **两个可拖动端点**——起点手柄在进度条上方、终点手柄在下方（相邻区间共用边界时
+    两个手柄也不会互相遮挡，且一眼能分清起止）。拖动任一柄会同步把播放头定位到该
+    边缘预览画面；方向键 ±0.1 秒，Shift + 方向键 ±1 秒；拖动会自动夹紧
+    （起点不能越过终点，至少间隔 0.05 秒）。中间仍有一条细线表示当前播放头。
+  - **评论区的时间码**：去掉数字编辑器，改为评论输入框上方一行时间码 chips
+    （例如 `00:00:02:00 – 00:00:04:00`）。点击 chip 跳到该区间起点；`+ 添加区间`
+    在当前播放头新增一个 2 秒区间（若播放头已在某区间内，则接在其后）；
+    多于一个区间时每个 chip 带 `×` 可移除（至少保留一个）。播放头位于某个区间内时该
+    chip 高亮。
+  - **对比模式**：`CompareScrubber` 同样显示每个区间的双端点手柄，位置按该侧 offset
+    换算回共享时间轴，拖动写回 pane-local 时间；`CommentInput` 的 chips 同样可用。
+  - **显示**：播放头在任一区间内时显示解读层与草稿画布；落在区间间隙或区间外时隐藏。
+    有区间的标注播放时不再被强制清除（由区间控制显隐），无时间区间的标注（图片、
+    无 timecode 旧数据）仍在播放开始时清除。图片标注不受时间限制。
+  - **时间轴 / 评论列表**：评论列表时间码徽标列出全部区间；时间轴为每个区间画一条
+    范围条，同时保留可点击的评论头像标记；点击评论 / 标记会把整组区间一起带给显示层。
+  - **旧数据**：`annotations.ranges` 为空时回退到评论的 `timecode_start` → `timecode_end`；
+    只有起点没有终点的旧标注按默认 2 秒窗口（从 timecode_start 起算）显示。
+- **文件**：`lib/annotation-time.ts`（多区间解析 / 默认值 / 可见性判定 / 旧数据回退）、
+  `stores/review-store.ts`（`activeAnnotationRanges`、带 owner 的
+  `draftAnnotationRanges` 与手柄更新动作）、`comment-input.tsx`（时间码 chips、
+  添加 / 删除 / 跳转、提交 ranges 与整体 timecode）、`progress-bar.tsx` 与
+  `compare/compare-scrubber.tsx`（双端点手柄、多区间范围条）、`comment-panel.tsx`
+  （多区间徽标与整组区间传递）、`annotation-overlay.tsx`、`video-player.tsx`、
+  `hooks/use-video-player.ts`、`compare/compare-overlay.tsx`、
+  `share/share-review-screen.tsx`、`hooks/use-comments.ts`、查看器 `page.tsx`。
+  后端：`models/comment.py`、`schemas/comment.py`、`routers/comments.py`、
+  `alembic/versions/c7a1e2f3d4b5_annotation_ranges.py`。
+- **测试**：`lib/__tests__/annotation-time.test.ts`（含 3.875 秒回归），
+  `components/review/__tests__/comment-input.test.tsx`（chips / 多区间 / 手柄写回 store）、
+  `progress-bar.test.tsx`（双端点拖动、夹紧、键盘、多区间范围条）、
+  `compare/__tests__/compare-overlay.test.tsx`（对比模式手柄与多区间提交）、
+  `annotation-overlay-frame.test.tsx`、`comment-overrides.test.tsx`（多区间徽标）、
+  `video-player-shuttle.test.tsx`、`hooks/__tests__/use-video-player-play-retry.test.tsx`、
+  `stores/__tests__/review-store.test.ts`；后端 `test_comment_input_bounds.py`
+  （多区间 / 旧客户端回填 / 非法区间 / 访客）与 `test_comment_reply_integrity.py`（回复区间）。
 
 ## 升级步骤（合并上游时）
 

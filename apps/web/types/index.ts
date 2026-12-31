@@ -421,6 +421,8 @@ export interface Annotation {
   drawing_data: Record<string, unknown>;
   frame_number: number | null;
   carousel_position: number | null;
+  /** Time spans the drawing is shown for. Null on rows saved before ranges existed. */
+  ranges?: { start: number; end: number }[] | null;
 }
 
 export interface CommentAttachment {

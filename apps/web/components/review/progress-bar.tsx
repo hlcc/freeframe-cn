@@ -4,7 +4,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Hls from 'hls.js'
 import { cn, formatTimecode } from '@/lib/utils'
-import { annotationRangeFor } from '@/lib/annotation-time'
+import {
+  MIN_ANNOTATION_RANGE_SECONDS,
+  annotationRangesFor,
+  type AnnotationTimeRange,
+} from '@/lib/annotation-time'
 import { useReviewStore } from '@/stores/review-store'
 import type { Comment } from '@/types'
 import { Avatar } from '@/components/shared/avatar'
@@ -194,7 +198,7 @@ function CommentMarker({
     }
     setFocusedCommentId(comment.id)
     if ((comment as any).annotation?.drawing_data) {
-      setActiveAnnotation((comment as any).annotation.drawing_data, annotationRangeFor(comment as any))
+      setActiveAnnotation((comment as any).annotation.drawing_data, annotationRangesFor(comment as any))
     } else {
       setActiveAnnotation(null)
     }
@@ -284,6 +288,18 @@ export function ProgressBar({
   const [hoverX, setHoverX] = useState(0)
   const [hoveredCommentId, setHoveredCommentId] = useState<string | null>(null)
   const focusedCommentId = useReviewStore((s) => s.focusedCommentId)
+  const draftAnnotationRanges = useReviewStore((s) => s.draftAnnotationRanges)
+  const updateDraftAnnotationRange = useReviewStore((s) => s.updateDraftAnnotationRange)
+  const [activeRangeHandle, setActiveRangeHandle] = useState<{
+    index: number
+    edge: 'start' | 'end'
+  } | null>(null)
+  const rangeDragRef = useRef<{
+    pointerId: number
+    index: number
+    edge: 'start' | 'end'
+  } | null>(null)
+  const rangeEditing = !!draftAnnotationRanges && draftAnnotationRanges.length > 0 && duration > 0
 
   const { previewImage, seekPreview, clearPreview } = useFramePreview(streamUrl)
 
@@ -304,6 +320,102 @@ export function ProgressBar({
       return ratio * duration
     },
     [duration],
+  )
+
+  // ─── Draft annotation range handles ────────────────────────────────────────
+  // While an annotation is being authored, the single playhead thumb gives way
+  // to two handles per range: one sets its start, one sets its end. Dragging a
+  // handle also seeks to that edge so the frame under it is previewed.
+  const clampRangeEdge = useCallback(
+    (
+      time: number,
+      index: number,
+      edge: 'start' | 'end',
+      range: AnnotationTimeRange | undefined = draftAnnotationRanges?.[index],
+    ): number => {
+      const bounded = Math.max(0, Math.min(duration, time))
+      if (!range) return bounded
+      if (edge === 'start') {
+        return Math.max(0, Math.min(bounded, range.end - MIN_ANNOTATION_RANGE_SECONDS))
+      }
+      return Math.min(duration, Math.max(bounded, range.start + MIN_ANNOTATION_RANGE_SECONDS))
+    },
+    [draftAnnotationRanges, duration],
+  )
+
+  const beginRangeDrag = useCallback(
+    (
+      e: React.PointerEvent<HTMLButtonElement>,
+      index: number,
+      edge: 'start' | 'end',
+    ) => {
+      if (!e.isPrimary || e.button !== 0) return
+      // Keep the track's seek drag from also claiming this pointer.
+      e.stopPropagation()
+      e.preventDefault()
+      rangeDragRef.current = { pointerId: e.pointerId, index, edge }
+      setActiveRangeHandle({ index, edge })
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+      const range = draftAnnotationRanges?.[index]
+      if (range) onSeek(edge === 'start' ? range.start : range.end)
+    },
+    [draftAnnotationRanges, onSeek],
+  )
+
+  const moveRangeDrag = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      const drag = rangeDragRef.current
+      if (!drag || drag.pointerId !== e.pointerId) return
+      e.stopPropagation()
+      const time = clampRangeEdge(getTimeFromEvent(e.clientX), drag.index, drag.edge)
+      updateDraftAnnotationRange(drag.index, drag.edge, time)
+      onSeek(time)
+    },
+    [clampRangeEdge, getTimeFromEvent, onSeek, updateDraftAnnotationRange],
+  )
+
+  const endRangeDrag = useCallback((pointerId?: number) => {
+    const drag = rangeDragRef.current
+    if (!drag || (pointerId !== undefined && drag.pointerId !== pointerId)) return
+    rangeDragRef.current = null
+    setActiveRangeHandle(null)
+  }, [])
+
+  const handleRangePointerUp = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      const drag = rangeDragRef.current
+      if (!drag || drag.pointerId !== e.pointerId) return
+      e.stopPropagation()
+      const time = clampRangeEdge(getTimeFromEvent(e.clientX), drag.index, drag.edge)
+      updateDraftAnnotationRange(drag.index, drag.edge, time)
+      onSeek(time)
+      endRangeDrag(e.pointerId)
+    },
+    [clampRangeEdge, endRangeDrag, getTimeFromEvent, onSeek, updateDraftAnnotationRange],
+  )
+
+  const nudgeRangeHandle = useCallback(
+    (
+      e: React.KeyboardEvent<HTMLButtonElement>,
+      index: number,
+      edge: 'start' | 'end',
+    ) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      e.preventDefault()
+      e.stopPropagation()
+      const range = draftAnnotationRanges?.[index]
+      if (!range) return
+      const step = e.shiftKey ? 1 : 0.1
+      const current = edge === 'start' ? range.start : range.end
+      const time = clampRangeEdge(
+        current + (e.key === 'ArrowRight' ? step : -step),
+        index,
+        edge,
+      )
+      updateDraftAnnotationRange(index, edge, time)
+      onSeek(time)
+    },
+    [clampRangeEdge, draftAnnotationRanges, onSeek, updateDraftAnnotationRange],
   )
 
   const endDrag = useCallback(() => {
@@ -396,9 +508,18 @@ export function ProgressBar({
       !c.resolved &&
       (c.timecode_end === null || !!(c as any).annotation),
   )
-  const rangeMarkers = comments.filter(
-    (c) => c.timecode_start !== null && c.timecode_end !== null && !c.resolved,
-  )
+  // One span per annotation range (a comment can carry several), or one span
+  // per plain range comment. Annotated rows also keep their avatar marker so
+  // the drawing can still be opened from the timeline.
+  const commentRangeSpans: (AnnotationTimeRange & { key: string })[] = comments.flatMap((c) => {
+    if (c.timecode_start === null || c.resolved) return []
+    const ranges = (c as any).annotation
+      ? annotationRangesFor(c as any)
+      : c.timecode_end !== null
+        ? [{ start: c.timecode_start, end: c.timecode_end }]
+        : []
+    return ranges.map((range, index) => ({ ...range, key: `${c.id}-${index}` }))
+  })
 
   const playPercent = timeToPercent(currentTime)
   const bufferedPercent = timeToPercent(buffered)
@@ -437,18 +558,18 @@ export function ProgressBar({
           style={{ width: `${bufferedPercent}%` }}
         />
 
-        {/* Time-range comment spans */}
-        {rangeMarkers.map((c) => {
-          if (c.timecode_start === null || c.timecode_end === null) return null
-          const left = timeToPercent(c.timecode_start)
-          const right = timeToPercent(c.timecode_end)
+        {/* Time-range comment spans (one per range; a comment may have several) */}
+        {commentRangeSpans.map((range) => {
+          const left = timeToPercent(range.start)
+          const right = timeToPercent(range.end)
           return (
             <div
-              key={c.id}
+              key={range.key}
+              data-testid="comment-range-span"
               className="absolute inset-y-0 bg-yellow-400/40 rounded-full pointer-events-none"
               style={{
                 left: `${left}%`,
-                width: `${right - left}%`,
+                width: `${Math.max(0, right - left)}%`,
               }}
             />
           )
@@ -463,11 +584,85 @@ export function ProgressBar({
           }}
         />
 
-        {/* Playhead thumb */}
-        <div
-          className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-accent shadow-lg opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/progress:opacity-100 transition-opacity pointer-events-none z-10"
-          style={{ left: `${playPercent}%`, transform: 'translateX(-50%) translateY(-50%)' }}
-        />
+        {/* Draft annotation ranges: a span and two draggable handles (start /
+            end) per range. While they are up they replace the playhead thumb,
+            so the drag points on the bar are the two range edges. */}
+        {rangeEditing &&
+          draftAnnotationRanges.map((range, index) => {
+            const left = timeToPercent(range.start)
+            const right = timeToPercent(range.end)
+            return (
+              <div
+                key={`draft-range-${index}`}
+                data-testid={`draft-range-span-${index}`}
+                className="absolute inset-y-0 rounded-full bg-amber-400/50 pointer-events-none"
+                style={{ left: `${left}%`, width: `${Math.max(0, right - left)}%` }}
+              />
+            )
+          })}
+
+        {rangeEditing && (
+          <div
+            className="absolute top-1/2 h-5 w-px -translate-y-1/2 -translate-x-1/2 bg-white/80 pointer-events-none z-20"
+            style={{ left: `${playPercent}%` }}
+          />
+        )}
+
+        {!rangeEditing && (
+          <>
+            {/* Playhead thumb */}
+            <div
+              data-testid="playhead-thumb"
+              className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-accent shadow-lg opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/progress:opacity-100 transition-opacity pointer-events-none z-10"
+              style={{ left: `${playPercent}%`, transform: 'translateX(-50%) translateY(-50%)' }}
+            />
+          </>
+        )}
+
+        {rangeEditing &&
+          // eslint-disable-next-line react-hooks/refs -- handle callbacks close over the drag ref
+          draftAnnotationRanges.map((range, index) =>
+            (['start', 'end'] as const).map((edge) => {
+              const time = edge === 'start' ? range.start : range.end
+              const handleLabel =
+                edge === 'start'
+                  ? t("Annotation range {{index}} start handle", { index: index + 1 })
+                  : t("Annotation range {{index}} end handle", { index: index + 1 })
+              const isActive =
+                activeRangeHandle?.index === index && activeRangeHandle.edge === edge
+              return (
+                <button
+                  key={`range-handle-${index}-${edge}`}
+                  type="button"
+                  data-testid={`annotation-range-handle-${index}-${edge}`}
+                  aria-label={handleLabel}
+                  title={handleLabel}
+                  onPointerDown={(e) => beginRangeDrag(e, index, edge)}
+                  onPointerMove={moveRangeDrag}
+                  onPointerUp={handleRangePointerUp}
+                  onPointerCancel={(e) => {
+                    if (rangeDragRef.current?.pointerId === e.pointerId) {
+                      e.stopPropagation()
+                      endRangeDrag(e.pointerId)
+                    }
+                  }}
+                  onLostPointerCapture={() => endRangeDrag()}
+                  onKeyDown={(e) => nudgeRangeHandle(e, index, edge)}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  className={cn(
+                    'absolute top-1/2 z-30 h-4 w-3 -translate-x-1/2 cursor-ew-resize touch-none rounded-[3px] border border-amber-50 bg-amber-400 shadow-md transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                    // Start handles sit above the track, end handles below it:
+                    // two adjacent ranges share a boundary, and this keeps both
+                    // handles at that x independently grabbable (and tells a
+                    // start from an end at a glance).
+                    edge === 'start' ? '-translate-y-[70%] rounded-t-[5px]' : 'translate-y-[30%] rounded-b-[5px]',
+                    isActive && 'scale-110 bg-amber-300',
+                  )}
+                  style={{ left: `${timeToPercent(time)}%` }}
+                />
+              )
+            }),
+          )}
       </div>
 
       {/* Comment markers row — below the progress bar. pointer-events-none

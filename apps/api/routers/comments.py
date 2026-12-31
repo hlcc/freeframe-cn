@@ -364,6 +364,24 @@ def _build_comment_response(
     )[0]
 
 
+def _annotation_ranges_payload(annotation, timecode_start=None, timecode_end=None) -> Optional[list[dict]]:
+    """The annotation's explicit range list for JSONB storage.
+
+    Older API clients only send a single start/end pair, so derive the list
+    from those when the annotation has no ranges of its own. The response can
+    then always describe the visible spans the same way.
+    """
+    if annotation is not None and getattr(annotation, "ranges", None):
+        return [r.model_dump() for r in annotation.ranges]
+    if (
+        timecode_start is not None
+        and timecode_end is not None
+        and timecode_end > timecode_start
+    ):
+        return [{"start": timecode_start, "end": timecode_end}]
+    return None
+
+
 def _get_annotations_map(comment_ids: list[uuid.UUID], db: Session) -> dict:
     """Batch-load annotations for a list of comment IDs."""
     if not comment_ids:
@@ -656,6 +674,9 @@ def create_comment(
             drawing_data=body.annotation.drawing_data,
             frame_number=body.annotation.frame_number,
             carousel_position=body.annotation.carousel_position,
+            ranges=_annotation_ranges_payload(
+                body.annotation, body.timecode_start, body.timecode_end
+            ),
         )
         db.add(annotation)
 
@@ -739,6 +760,9 @@ def reply_to_comment(
             drawing_data=body.annotation.drawing_data,
             frame_number=body.annotation.frame_number,
             carousel_position=body.annotation.carousel_position,
+            ranges=_annotation_ranges_payload(
+                body.annotation, body.timecode_start, body.timecode_end
+            ),
         ))
 
     _create_mentions(db, reply, asset, body.body, current_user.name, body.mention_user_ids)
@@ -1407,6 +1431,9 @@ def guest_comment(
             drawing_data=body.annotation.drawing_data,
             frame_number=body.annotation.frame_number,
             carousel_position=body.annotation.carousel_position,
+            ranges=_annotation_ranges_payload(
+                body.annotation, body.timecode_start, body.timecode_end
+            ),
         )
         db.add(annotation)
 

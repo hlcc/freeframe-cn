@@ -4,8 +4,10 @@ import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react'
 import { cn, formatTimecode } from '@/lib/utils'
-import { frameStep, markerPosition, type SideTiming } from '@/lib/compare-time'
+import { frameStep, localTime, markerPosition, type SideTiming } from '@/lib/compare-time'
 import { getAvatarColor } from '@/components/review/progress-bar'
+import { MIN_ANNOTATION_RANGE_SECONDS, type AnnotationTimeRange } from '@/lib/annotation-time'
+import { useReviewStore } from '@/stores/review-store'
 import { Avatar } from '@/components/shared/avatar'
 import { useT } from '@/i18n'
 
@@ -30,6 +32,9 @@ interface CompareScrubberProps {
   onStepFrame?(dir: -1 | 1): void
   markersA: ScrubberMarker[]
   markersB: ScrubberMarker[]
+  /** Which pane is currently authoring an annotation; its draft ranges get the
+   * two draggable edge handles on the shared transport bar. */
+  annotationRangeSide?: 'a' | 'b' | null
   timingA: SideTiming
   timingB: SideTiming
   onMarkerClick(side: 'a' | 'b', marker: ScrubberMarker): void
@@ -181,11 +186,26 @@ function OffsetStepper({ side, label, offset, fps, onOffsetChange }: {
 
 export function CompareScrubber(props: CompareScrubberProps) {
   const tr = useT()
-  const { t, total, isPlaying, fps, onToggle, onSeek, onStepFrame, markersA, markersB, timingA, timingB, onMarkerClick, onOffsetChange, labelA, labelB, onResetOffsets } = props
+  const { t, total, isPlaying, fps, onToggle, onSeek, onStepFrame, markersA, markersB, timingA, timingB, onMarkerClick, onOffsetChange, labelA, labelB, onResetOffsets, annotationRangeSide } = props
   const trackRef = React.useRef<HTMLDivElement>(null)
+  const draftAnnotationRanges = useReviewStore((s) => s.draftAnnotationRanges)
+  const updateDraftAnnotationRange = useReviewStore((s) => s.updateDraftAnnotationRange)
   const activePointerIdRef = React.useRef<number | null>(null)
   const [isDragging, setIsDragging] = React.useState(false)
   const [hovered, setHovered] = React.useState<HoveredMarker | null>(null)
+  const [activeRangeHandle, setActiveRangeHandle] = React.useState<{
+    index: number
+    edge: 'start' | 'end'
+  } | null>(null)
+  const rangeDragRef = React.useRef<{
+    pointerId: number
+    index: number
+    edge: 'start' | 'end'
+  } | null>(null)
+  const rangeTiming =
+    annotationRangeSide === 'a' ? timingA : annotationRangeSide === 'b' ? timingB : null
+  const rangeEditing =
+    !!rangeTiming && !!draftAnnotationRanges && draftAnnotationRanges.length > 0 && total > 0
 
   // Pointer Events throughout, mirroring progress-bar.tsx: a click-only
   // handler here means a finger can tap-seek once but never drag, since
@@ -204,6 +224,93 @@ export function CompareScrubber(props: CompareScrubberProps) {
     activePointerIdRef.current = null
     setIsDragging(false)
   }, [])
+
+  // ─── Draft annotation range handles ────────────────────────────────────────
+  // Same two-edge model as progress-bar.tsx, adapted to compare's offsets: a
+  // range is stored in its pane's local time, while the bar runs on the shared
+  // transport clock (`local + offset`).
+  const clampLocalRangeEdge = React.useCallback(
+    (
+      local: number,
+      index: number,
+      edge: 'start' | 'end',
+      range: AnnotationTimeRange | undefined = draftAnnotationRanges?.[index],
+    ): number => {
+      const bounded = Math.max(0, Math.min(rangeTiming?.duration ?? total, local))
+      if (!range) return bounded
+      if (edge === 'start') {
+        return Math.max(0, Math.min(bounded, range.end - MIN_ANNOTATION_RANGE_SECONDS))
+      }
+      return Math.max(bounded, range.start + MIN_ANNOTATION_RANGE_SECONDS)
+    },
+    [draftAnnotationRanges, rangeTiming, total],
+  )
+
+  const beginRangeDrag = React.useCallback(
+    (
+      e: React.PointerEvent<HTMLButtonElement>,
+      index: number,
+      edge: 'start' | 'end',
+    ) => {
+      if (!e.isPrimary || e.button !== 0 || !rangeTiming) return
+      e.stopPropagation()
+      e.preventDefault()
+      rangeDragRef.current = { pointerId: e.pointerId, index, edge }
+      setActiveRangeHandle({ index, edge })
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+      const range = draftAnnotationRanges?.[index]
+      if (range) onSeek((edge === 'start' ? range.start : range.end) + rangeTiming.offset)
+    },
+    [draftAnnotationRanges, onSeek, rangeTiming],
+  )
+
+  const applyRangeDrag = React.useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      const drag = rangeDragRef.current
+      if (!drag || drag.pointerId !== e.pointerId || !rangeTiming) return
+      e.stopPropagation()
+      const transportTime = getTimeFromEvent(e.clientX)
+      const local = clampLocalRangeEdge(
+        localTime(transportTime, rangeTiming),
+        drag.index,
+        drag.edge,
+      )
+      updateDraftAnnotationRange(drag.index, drag.edge, local)
+      onSeek(local + rangeTiming.offset)
+    },
+    [clampLocalRangeEdge, getTimeFromEvent, onSeek, rangeTiming, updateDraftAnnotationRange],
+  )
+
+  const endRangeDrag = React.useCallback((pointerId?: number) => {
+    const drag = rangeDragRef.current
+    if (!drag || (pointerId !== undefined && drag.pointerId !== pointerId)) return
+    rangeDragRef.current = null
+    setActiveRangeHandle(null)
+  }, [])
+
+  const nudgeRangeHandle = React.useCallback(
+    (
+      e: React.KeyboardEvent<HTMLButtonElement>,
+      index: number,
+      edge: 'start' | 'end',
+    ) => {
+      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !rangeTiming) return
+      e.preventDefault()
+      e.stopPropagation()
+      const range = draftAnnotationRanges?.[index]
+      if (!range) return
+      const step = e.shiftKey ? 1 : 0.1
+      const current = edge === 'start' ? range.start : range.end
+      const local = clampLocalRangeEdge(
+        current + (e.key === 'ArrowRight' ? step : -step),
+        index,
+        edge,
+      )
+      updateDraftAnnotationRange(index, edge, local)
+      onSeek(local + rangeTiming.offset)
+    },
+    [clampLocalRangeEdge, draftAnnotationRanges, onSeek, rangeTiming, updateDraftAnnotationRange],
+  )
 
   const handlePointerDown = React.useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -302,6 +409,72 @@ export function CompareScrubber(props: CompareScrubberProps) {
               dot still wins hit-testing at any pixel the two share. */}
           <div className="absolute -top-2 -bottom-2 inset-x-0" />
           <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${total > 0 ? (t / total) * 100 : 0}%` }} />
+
+          {/* Draft annotation ranges: a span and two draggable edge handles per
+              range, mapped from pane-local time through this side's offset. */}
+          {rangeEditing &&
+            rangeTiming &&
+            draftAnnotationRanges?.map((range, index) => {
+              const left = markerPosition(range.start, rangeTiming, total) * 100
+              const right = markerPosition(range.end, rangeTiming, total) * 100
+              return (
+                <div
+                  key={`compare-draft-range-${index}`}
+                  data-testid={`compare-draft-range-span-${index}`}
+                  className="absolute inset-y-0 rounded-full bg-amber-400/50 pointer-events-none"
+                  style={{ left: `${left}%`, width: `${Math.max(0, right - left)}%` }}
+                />
+              )
+            })}
+
+          {rangeEditing &&
+            rangeTiming &&
+            // eslint-disable-next-line react-hooks/refs -- handle callbacks close over the drag ref
+            draftAnnotationRanges?.map((range, index) =>
+              (['start', 'end'] as const).map((edge) => {
+                const local = edge === 'start' ? range.start : range.end
+                const handleLabel =
+                  edge === 'start'
+                    ? tr("Annotation range {{index}} start handle", { index: index + 1 })
+                    : tr("Annotation range {{index}} end handle", { index: index + 1 })
+                const isActive =
+                  activeRangeHandle?.index === index && activeRangeHandle.edge === edge
+                return (
+                  <button
+                    key={`compare-range-handle-${index}-${edge}`}
+                    type="button"
+                    data-testid={`compare-annotation-range-handle-${index}-${edge}`}
+                    aria-label={handleLabel}
+                    title={handleLabel}
+                    onPointerDown={(e) => beginRangeDrag(e, index, edge)}
+                    onPointerMove={applyRangeDrag}
+                    onPointerUp={(e) => {
+                      applyRangeDrag(e)
+                      endRangeDrag(e.pointerId)
+                    }}
+                    onPointerCancel={(e) => {
+                      if (rangeDragRef.current?.pointerId === e.pointerId) {
+                        e.stopPropagation()
+                        endRangeDrag(e.pointerId)
+                      }
+                    }}
+                    onLostPointerCapture={() => endRangeDrag()}
+                    onKeyDown={(e) => nudgeRangeHandle(e, index, edge)}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                    className={cn(
+                      'absolute top-1/2 z-30 h-4 w-3 -translate-x-1/2 cursor-ew-resize touch-none rounded-[3px] border border-amber-50 bg-amber-400 shadow-md transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                      // Start handles above the track, end handles below it, so
+                      // handles that share a boundary stay independently grabbable.
+                      edge === 'start' ? '-translate-y-[70%] rounded-t-[5px]' : 'translate-y-[30%] rounded-b-[5px]',
+                      isActive && 'scale-110 bg-amber-300',
+                    )}
+                    style={{
+                      left: `${markerPosition(local, rangeTiming, total) * 100}%`,
+                    }}
+                  />
+                )
+              }),
+            )}
         </div>
 
         {/* A markers above the track. pointer-events-none on the row so its

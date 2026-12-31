@@ -100,12 +100,12 @@ describe('J/K/L in the video player', () => {
   it('J keeps a ranged annotation active (the overlay gates it by its span)', () => {
     useReviewStore.setState({
       activeAnnotation: { shapes: [] },
-      activeAnnotationRange: { start: 2, end: 4 },
+      activeAnnotationRanges: [{ start: 2, end: 4 }],
     })
     render(<VideoPlayer {...props} />)
     fireEvent.keyDown(window, { code: 'KeyJ' })
     expect(useReviewStore.getState().activeAnnotation).toEqual({ shapes: [] })
-    expect(useReviewStore.getState().activeAnnotationRange).toEqual({ start: 2, end: 4 })
+    expect(useReviewStore.getState().activeAnnotationRanges).toEqual([{ start: 2, end: 4 }])
   })
 
   it('clicking a comment stops reverse at its time', () => {

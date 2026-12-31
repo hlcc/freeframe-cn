@@ -20,7 +20,7 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useLandscapeLayout } from '@/hooks/use-landscape-layout'
 import { useMediaTransport } from '@/hooks/use-media-transport'
 import { cn, formatTimecode } from '@/lib/utils'
-import { isTimeInAnnotationRange } from '@/lib/annotation-time'
+import { isTimeInAnnotationRanges, type AnnotationTimeRange } from '@/lib/annotation-time'
 import type { SharePermission } from '@/types'
 import { fetchShareDownloadOptions, handleDownload } from './share-download'
 import { DownloadMenu } from '@/components/shared/download-menu'
@@ -118,7 +118,7 @@ function ShareReviewInner({
 }: any) {
   const t = useT()
   const { asset, versions, isLoading, comments, refetchComments, addComment, togglePlayback } = useReview()
-  const { currentVersion, isDrawingMode, focusedCommentId, playheadTime, draftAnnotationRange } = useReviewStore()
+  const { currentVersion, isDrawingMode, focusedCommentId, playheadTime, draftAnnotationRanges } = useReviewStore()
   // An asset opens on its comments: that pane is the reason an asset link
   // exists. The folder grid is the surface that starts closed. Below `md` the
   // sheet's peek band stands in for it, as on the project review page.
@@ -259,13 +259,18 @@ function ShareReviewInner({
     signInResolver.current = null
   }, [settleIdentity])
 
-  const submitComment = React.useCallback(async (body: string, timecodeStart?: number, timecodeEnd?: number, annotationData?: Record<string, unknown>, parentId?: string) => {
+  const submitComment = React.useCallback(async (body: string, timecodeStart?: number, timecodeEnd?: number, annotationData?: Record<string, unknown>, parentId?: string, _visibility?: string, _mentionUserIds?: string[], annotationRanges?: AnnotationTimeRange[]) => {
     const payload: CreateCommentPayload = { body }
     if (currentVersion?.id) payload.version_id = currentVersion.id
     if (parentId) payload.parent_id = parentId
     if (timecodeStart != null) payload.timecode_start = timecodeStart
     if (timecodeEnd != null) payload.timecode_end = timecodeEnd
-    if (annotationData) payload.annotation = { drawing_data: annotationData }
+    if (annotationData) {
+      payload.annotation = {
+        drawing_data: annotationData,
+        ...(annotationRanges && annotationRanges.length ? { ranges: annotationRanges } : {}),
+      }
+    }
     try {
       await addComment(payload)
     } catch (err) {
@@ -456,7 +461,7 @@ function ShareReviewInner({
                   {isDrawingMode && AnnotationCanvas && (
                     <div
                       className={cn(
-                        !isTimeInAnnotationRange(draftAnnotationRange, playheadTime) &&
+                        !isTimeInAnnotationRanges(draftAnnotationRanges, playheadTime) &&
                           'invisible pointer-events-none',
                       )}
                     >
@@ -479,7 +484,7 @@ function ShareReviewInner({
                     {isDrawingMode && AnnotationCanvas && (
                       <div
                         className={cn(
-                          !isTimeInAnnotationRange(draftAnnotationRange, playheadTime) &&
+                          !isTimeInAnnotationRanges(draftAnnotationRanges, playheadTime) &&
                             'invisible pointer-events-none',
                         )}
                       >

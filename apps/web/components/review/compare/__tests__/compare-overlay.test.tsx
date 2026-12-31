@@ -1169,6 +1169,80 @@ describe('CompareOverlay annotation authoring', () => {
     expect(screen.queryByTitle('Draw annotation')).not.toBeInTheDocument()
   })
 
+  it('video: drawing puts two range handles on the shared scrubber and dragging one updates the draft span', async () => {
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, right: 200, bottom: 8, width: 200, height: 8, x: 0, y: 0, toJSON() {},
+    })
+    try {
+      render(
+        <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
+      )
+      fireEvent.click(screen.getByTitle('Draw annotation')) // pane B (right panel open)
+
+      await waitFor(() =>
+        expect(useReviewStore.getState().draftAnnotationRanges).toEqual([{ start: 12.5, end: 14.5 }]),
+      )
+      const startHandle = screen.getByTestId('compare-annotation-range-handle-0-start')
+      const endHandle = screen.getByTestId('compare-annotation-range-handle-0-end')
+      expect(startHandle).toBeInTheDocument()
+      expect(endHandle).toBeInTheDocument()
+      // Compare's offsets are 0 here, so 12.5s is 20.8% of the 60s (200px) bar.
+      fireEvent.pointerDown(startHandle, { pointerId: 1, clientX: 41.67, isPrimary: true, button: 0 })
+      // Drag to 10s (33.3px).
+      fireEvent.pointerMove(startHandle, { pointerId: 1, clientX: 33.33 })
+      fireEvent.pointerUp(startHandle, { pointerId: 1, clientX: 33.33 })
+      expect(useReviewStore.getState().draftAnnotationRanges?.[0].start).toBeCloseTo(10, 1)
+      expect(transportSeekTo).toHaveBeenLastCalledWith(expect.closeTo(10, 1))
+
+      // Adding a second interval gives that range its own handle pair too.
+      fireEvent.click(screen.getByRole('button', { name: 'Add range' }))
+      expect(screen.getByTestId('compare-annotation-range-handle-1-start')).toBeInTheDocument()
+      expect(screen.getByTestId('compare-annotation-range-handle-1-end')).toBeInTheDocument()
+    } finally {
+      rectSpy.mockRestore()
+    }
+  })
+
+  it('video: submitting a drawing with an added range sends the whole range list with the annotation', async () => {
+    render(
+      <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
+    )
+    fireEvent.click(screen.getByTitle('Draw annotation')) // pane B
+    act(() => useReviewStore.getState().setPendingAnnotation({ objects: [{ type: 'path' }] }))
+    // Playhead is 12.5s; 12.5 falls inside the default [12.5, 14.5], so the
+    // added span starts after it: [14.5, 16.5].
+    fireEvent.click(screen.getByRole('button', { name: 'Add range' }))
+
+    const textarea = screen.getByPlaceholderText('Leave your comment...')
+    fireEvent.change(textarea, { target: { value: 'two spans in compare' } })
+    fireEvent.keyDown(textarea, { key: 'Enter' })
+
+    await waitFor(() => expect(createCommentCalls).toHaveLength(1))
+    const args = createCommentCalls[0].args
+    expect(args[1]).toBe(12.5)
+    expect(args[2]).toBe(16.5)
+    expect(args[3]).toEqual({ objects: [{ type: 'path' }] })
+    expect(args[7]).toEqual([
+      { start: 12.5, end: 14.5 },
+      { start: 14.5, end: 16.5 },
+    ])
+  })
+
+  it('video: clicking an annotation timecode chip seeks the pane transport, not the global store', async () => {
+    render(
+      <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
+    )
+    fireEvent.click(screen.getByTitle('Draw annotation')) // pane B, local time 12.5
+    await waitFor(() =>
+      expect(useReviewStore.getState().draftAnnotationRanges).toEqual([{ start: 12.5, end: 14.5 }]),
+    )
+    fireEvent.click(screen.getByTestId('annotation-range-chip-0').querySelector('button')!)
+    expect(transportPause).toHaveBeenCalled()
+    expect(transportSeekTo).toHaveBeenLastCalledWith(12.5)
+    // Compare keeps its transport separate from the normal viewer's global seek.
+    expect(useReviewStore.getState().playheadTime).toBe(0)
+  })
+
   it('image side-by-side: authoring is enabled and mounts a canvas over the active pane', () => {
     streamUrl = 'http://x/img'
     searchParamsString = 'compare=v-1&mode=sbs'

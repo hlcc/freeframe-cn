@@ -163,7 +163,7 @@ describe('AnnotationOverlay coordinate spaces', () => {
     it('shows a timed annotation only while the playhead is inside [start, end]', () => {
       useReviewStore.setState({
         activeAnnotation: { objects: [{}] },
-        activeAnnotationRange: { start: 2, end: 4 },
+        activeAnnotationRanges: [{ start: 2, end: 4 }],
         playheadTime: 3,
       })
       render(<AnnotationOverlay />)
@@ -182,7 +182,7 @@ describe('AnnotationOverlay coordinate spaces', () => {
     it('shows an untimed (image) annotation at any playhead', () => {
       useReviewStore.setState({
         activeAnnotation: { objects: [{}] },
-        activeAnnotationRange: null,
+        activeAnnotationRanges: null,
         playheadTime: 99,
       })
       render(<AnnotationOverlay />)

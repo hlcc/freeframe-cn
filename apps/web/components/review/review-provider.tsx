@@ -13,6 +13,7 @@ import React, {
 import { api } from "@/lib/api";
 import { readGuestIdentity, shareRequest } from "@/lib/share-request";
 import { useReviewStore } from "@/stores/review-store";
+import type { AnnotationTimeRange } from '@/lib/annotation-time';
 import type { AssetResponse, AssetVersion, Comment } from "@/types";
 import { tNow } from "@/i18n";
 
@@ -24,7 +25,7 @@ export interface CreateCommentPayload {
   parent_id?: string;
   timecode_start?: number;
   timecode_end?: number;
-  annotation?: { drawing_data: Record<string, unknown> };
+  annotation?: { drawing_data: Record<string, unknown>; ranges?: AnnotationTimeRange[] };
 }
 
 interface ReviewContextValue {

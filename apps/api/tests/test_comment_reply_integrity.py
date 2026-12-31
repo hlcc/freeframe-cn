@@ -152,6 +152,36 @@ def test_the_replies_endpoint_keeps_the_annotation_it_was_given(real_db, monkeyp
     assert saved.frame_number == 48
 
 
+def test_the_replies_endpoint_keeps_the_annotation_ranges_it_was_given(real_db, monkeypatch):
+    """A reply's drawing can be shown in several spans, like a root comment's."""
+    from apps.api.models.comment import Annotation
+    from apps.api.schemas.comment import AnnotationData, AnnotationRangeData, CommentCreate
+    import apps.api.routers.comments as comments_module
+
+    owner, [(asset, version), _] = _seed(real_db, monkeypatch)
+    parent = _comment(real_db, asset, version, owner)
+
+    result = comments_module.reply_to_comment(
+        asset.id, parent.id,
+        CommentCreate(
+            version_id=version.id, body="see the circle twice",
+            timecode_start=2.0, timecode_end=10.0,
+            annotation=AnnotationData(
+                drawing_data={"shapes": ["circle"]},
+                ranges=[
+                    AnnotationRangeData(start=2.0, end=4.0),
+                    AnnotationRangeData(start=8.0, end=10.0),
+                ],
+            ),
+        ),
+        db=real_db, current_user=owner,
+    )
+
+    saved = real_db.query(Annotation).filter(Annotation.comment_id == result.id).first()
+    assert saved is not None, "the annotation was dropped"
+    assert saved.ranges == [{"start": 2.0, "end": 4.0}, {"start": 8.0, "end": 10.0}]
+
+
 def test_a_foreign_asset_reply_already_in_the_table_is_not_rendered(real_db, monkeypatch):
     """The guard above stops new rows. This is the other half: a row an earlier
     build already committed must not surface either.

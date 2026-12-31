@@ -273,7 +273,7 @@ export function useVideoPlayer(
       // overlay checks the playhead), so it can stay active through playback.
       // An untimed drawing (an image, or a row without a timecode) still has
       // to come off as soon as the picture starts moving.
-      if (!detached && !useReviewStore.getState().activeAnnotationRange) {
+      if (!detached && !useReviewStore.getState().activeAnnotationRanges?.length) {
         setActiveAnnotation(null)
       }
     }

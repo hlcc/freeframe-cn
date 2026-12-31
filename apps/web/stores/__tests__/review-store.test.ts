@@ -94,35 +94,82 @@ describe('Review store', () => {
     expect(state.activeAnnotation).toEqual({ strokes: [] })
     expect(state.focusedCommentId).toBe('c1')
   })
-  it('keeps the active annotation time range beside the drawing, and clears both on a version change', () => {
+  it('keeps the active annotation ranges beside the drawing, and clears both on a version change', () => {
     const v1 = { id: 'v1', version_number: 1 } as any
     const v2 = { id: 'v2', version_number: 2 } as any
     const drawing = { objects: [] }
+    const ranges = [
+      { start: 2, end: 4 },
+      { start: 8, end: 10 },
+    ]
 
     useReviewStore.getState().setCurrentVersion(v1)
-    useReviewStore.getState().setActiveAnnotation(drawing, { start: 2, end: 4 })
-    expect(useReviewStore.getState().activeAnnotationRange).toEqual({ start: 2, end: 4 })
+    useReviewStore.getState().setActiveAnnotation(drawing, ranges)
+    expect(useReviewStore.getState().activeAnnotationRanges).toEqual(ranges)
 
     useReviewStore.getState().setCurrentVersion(v2)
     expect(useReviewStore.getState().activeAnnotation).toBeNull()
-    expect(useReviewStore.getState().activeAnnotationRange).toBeNull()
+    expect(useReviewStore.getState().activeAnnotationRanges).toBeNull()
   })
 
-  it('a later untimed annotation drops the previous range', () => {
-    useReviewStore.getState().setActiveAnnotation({ objects: [] }, { start: 2, end: 4 })
+  it('a later untimed annotation drops the previous ranges', () => {
+    useReviewStore.getState().setActiveAnnotation({ objects: [] }, [{ start: 2, end: 4 }])
     useReviewStore.getState().setActiveAnnotation({ objects: [{}] })
-    expect(useReviewStore.getState().activeAnnotationRange).toBeNull()
+    expect(useReviewStore.getState().activeAnnotationRanges).toBeNull()
     useReviewStore.getState().setActiveAnnotation(null)
     expect(useReviewStore.getState().activeAnnotation).toBeNull()
-    expect(useReviewStore.getState().activeAnnotationRange).toBeNull()
+    expect(useReviewStore.getState().activeAnnotationRanges).toBeNull()
   })
 
-  it('holds the draft annotation range separately from the shown annotation', () => {
-    useReviewStore.getState().setDraftAnnotationRange({ start: 2, end: 4 })
-    expect(useReviewStore.getState().draftAnnotationRange).toEqual({ start: 2, end: 4 })
-    expect(useReviewStore.getState().activeAnnotationRange).toBeNull()
+  it('holds the draft ranges under one owner and only that owner can clear them', () => {
+    const ranges = [
+      { start: 2, end: 4 },
+      { start: 8, end: 10 },
+    ]
+    useReviewStore.getState().setDraftAnnotationRanges('owner-a', ranges)
+    expect(useReviewStore.getState().draftAnnotationRanges).toEqual(ranges)
+    expect(useReviewStore.getState().draftAnnotationOwner).toBe('owner-a')
+    expect(useReviewStore.getState().activeAnnotationRanges).toBeNull()
+
+    // An inactive compare composer cannot wipe what the active one published.
+    useReviewStore.getState().clearDraftAnnotationRanges('owner-b')
+    expect(useReviewStore.getState().draftAnnotationRanges).toEqual(ranges)
+
+    useReviewStore.getState().clearDraftAnnotationRanges('owner-a')
+    expect(useReviewStore.getState().draftAnnotationRanges).toBeNull()
+    expect(useReviewStore.getState().draftAnnotationOwner).toBeNull()
+  })
+
+  it('drags one edge of one range, keeping both ends ordered and other ranges intact', () => {
+    useReviewStore.getState().setDraftAnnotationRanges('owner-a', [
+      { start: 2, end: 4 },
+      { start: 8, end: 10 },
+    ])
+    useReviewStore.getState().updateDraftAnnotationRange(0, 'start', 3.5)
+    expect(useReviewStore.getState().draftAnnotationRanges).toEqual([
+      { start: 3.5, end: 4 },
+      { start: 8, end: 10 },
+    ])
+
+    // Dragging start past its own end clamps just before the end.
+    useReviewStore.getState().updateDraftAnnotationRange(0, 'start', 99)
+    expect(useReviewStore.getState().draftAnnotationRanges?.[0]).toEqual({
+      start: 4 - 0.05,
+      end: 4,
+    })
+
+    // Dragging the end before its own start clamps just after the start.
+    useReviewStore.getState().updateDraftAnnotationRange(1, 'end', 0)
+    expect(useReviewStore.getState().draftAnnotationRanges?.[1]).toEqual({
+      start: 8,
+      end: 8.05,
+    })
+  })
+
+  it('reset clears draft ranges and their owner', () => {
+    useReviewStore.getState().setDraftAnnotationRanges('owner-a', [{ start: 2, end: 4 }])
     useReviewStore.getState().reset()
-    expect(useReviewStore.getState().draftAnnotationRange).toBeNull()
+    expect(useReviewStore.getState().draftAnnotationRanges).toBeNull()
+    expect(useReviewStore.getState().draftAnnotationOwner).toBeNull()
   })
-
 })

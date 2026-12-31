@@ -1,6 +1,10 @@
 import { create } from 'zustand'
 import type { Asset, AssetVersion } from '@/types'
-import type { AnnotationTimeRange } from '@/lib/annotation-time'
+import {
+  MIN_ANNOTATION_RANGE_SECONDS,
+  roundAnnotationTime,
+  type AnnotationTimeRange,
+} from '@/lib/annotation-time'
 
 type DrawingTool = 'pen' | 'rectangle' | 'arrow' | 'line'
 export type TimeFormat = 'standard' | 'timecode' | 'frames'
@@ -13,10 +17,12 @@ interface ReviewState {
   focusedCommentId: string | null
   pendingAnnotation: Record<string, unknown> | null
   activeAnnotation: Record<string, unknown> | null
-  /** Comment time span the active annotation is shown for; null = untimed (images). */
-  activeAnnotationRange: AnnotationTimeRange | null
-  /** Range of the drawing being authored, so its canvas can hide outside it. */
-  draftAnnotationRange: AnnotationTimeRange | null
+  /** Time spans the active annotation is shown for; null/empty = untimed (images). */
+  activeAnnotationRanges: AnnotationTimeRange[] | null
+  /** Spans of the drawing being authored, so its canvas + timeline handles follow them. */
+  draftAnnotationRanges: AnnotationTimeRange[] | null
+  /** Which composer owns the draft ranges (compare mounts two inputs at once). */
+  draftAnnotationOwner: string | null
   timeFormat: TimeFormat
   isDrawingMode: boolean
   drawingTool: DrawingTool
@@ -30,9 +36,11 @@ interface ReviewState {
   setPendingAnnotation: (data: Record<string, unknown> | null) => void
   setActiveAnnotation: (
     data: Record<string, unknown> | null,
-    range?: AnnotationTimeRange | null,
+    ranges?: AnnotationTimeRange[] | null,
   ) => void
-  setDraftAnnotationRange: (range: AnnotationTimeRange | null) => void
+  setDraftAnnotationRanges: (owner: string, ranges: AnnotationTimeRange[]) => void
+  clearDraftAnnotationRanges: (owner: string) => void
+  updateDraftAnnotationRange: (index: number, edge: 'start' | 'end', time: number) => void
   setTimeFormat: (format: TimeFormat) => void
   toggleDrawingMode: () => void
   setIsDrawingMode: (mode: boolean) => void
@@ -50,8 +58,9 @@ const initialState = {
   focusedCommentId: null,
   pendingAnnotation: null,
   activeAnnotation: null,
-  activeAnnotationRange: null,
-  draftAnnotationRange: null,
+  activeAnnotationRanges: null,
+  draftAnnotationRanges: null,
+  draftAnnotationOwner: null,
   timeFormat: 'timecode' as TimeFormat,
   isDrawingMode: false,
   drawingTool: 'pen' as DrawingTool,
@@ -72,7 +81,7 @@ export const useReviewStore = create<ReviewState>()((set) => ({
         ? {
             currentVersion: version,
             activeAnnotation: null,
-            activeAnnotationRange: null,
+            activeAnnotationRanges: null,
             focusedCommentId: null,
           }
         : { currentVersion: version },
@@ -95,12 +104,42 @@ export const useReviewStore = create<ReviewState>()((set) => ({
     set({ pendingAnnotation: data })
   },
 
-  setActiveAnnotation: (data, range = null) => {
-    set({ activeAnnotation: data, activeAnnotationRange: data ? range : null })
+  setActiveAnnotation: (data, ranges = null) => {
+    set({ activeAnnotation: data, activeAnnotationRanges: data ? ranges : null })
   },
 
-  setDraftAnnotationRange: (range) => {
-    set({ draftAnnotationRange: range })
+  setDraftAnnotationRanges: (owner, ranges) => {
+    set({ draftAnnotationOwner: owner, draftAnnotationRanges: ranges })
+  },
+
+  clearDraftAnnotationRanges: (owner) => {
+    set((state) =>
+      state.draftAnnotationOwner === owner
+        ? { draftAnnotationOwner: null, draftAnnotationRanges: null }
+        : state,
+    )
+  },
+
+  updateDraftAnnotationRange: (index, edge, time) => {
+    set((state) => {
+      const ranges = state.draftAnnotationRanges
+      const current = ranges?.[index]
+      if (!ranges || !current || !Number.isFinite(time)) return state
+      const next =
+        edge === 'start'
+          ? {
+              start: Math.max(
+                0,
+                Math.min(roundAnnotationTime(time), current.end - MIN_ANNOTATION_RANGE_SECONDS),
+              ),
+              end: current.end,
+            }
+          : {
+              start: current.start,
+              end: Math.max(roundAnnotationTime(time), current.start + MIN_ANNOTATION_RANGE_SECONDS),
+            }
+      return { draftAnnotationRanges: ranges.map((range, i) => (i === index ? next : range)) }
+    })
   },
 
   setTimeFormat: (format: TimeFormat) => {

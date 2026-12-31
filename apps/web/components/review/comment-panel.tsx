@@ -40,7 +40,11 @@ import {
 import { FpsPromptDialog } from "@/components/review/fps-prompt-dialog";
 import { Avatar } from "@/components/shared/avatar";
 import { CommentBody } from "@/lib/linkify";
-import { annotationRangeFor, type AnnotationTimeRange } from "@/lib/annotation-time";
+import {
+  annotationRangesFor,
+  commentTimecodeRanges,
+  type AnnotationTimeRange,
+} from "@/lib/annotation-time";
 import { useT } from '@/i18n'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -60,7 +64,7 @@ interface CommentPanelProps {
   /** Compare mode: route annotation display to a pane-scoped overlay instead of the global store. */
   onShowAnnotation?: (
     drawingData: Record<string, unknown> | null,
-    range?: AnnotationTimeRange | null,
+    ranges?: AnnotationTimeRange[] | null,
   ) => void;
   /** Compare mode: export this pane's version instead of the store's currentVersion. */
   exportVersionId?: string;
@@ -420,7 +424,7 @@ interface CommentItemProps {
   onSeekToTimecode?: (time: number, pause?: boolean) => void;
   onShowAnnotation?: (
     drawingData: Record<string, unknown> | null,
-    range?: AnnotationTimeRange | null,
+    ranges?: AnnotationTimeRange[] | null,
   ) => void;
 }
 
@@ -448,8 +452,11 @@ function CommentItem({
   const setActiveAnnotation = useReviewStore((s) => s.setActiveAnnotation);
   const showAnnotation =
     onShowAnnotation ??
-    ((drawingData: Record<string, unknown> | null, range?: AnnotationTimeRange | null) =>
-      setActiveAnnotation(drawingData, drawingData ? range ?? annotationRangeFor(comment) : null));
+    ((drawingData: Record<string, unknown> | null, ranges?: AnnotationTimeRange[] | null) =>
+      setActiveAnnotation(
+        drawingData,
+        drawingData ? ranges ?? annotationRangesFor(comment) : null,
+      ));
   const setFocusedCommentId = useReviewStore((s) => s.setFocusedCommentId);
   const itemRef = React.useRef<HTMLDivElement>(null);
   const [showReplies, setShowReplies] = React.useState(true);
@@ -471,6 +478,7 @@ function CommentItem({
   const isOwn = !!(currentUserId && comment.author_id === currentUserId);
   const avatarColor = getAvatarColor(authorName);
   const isReplyingHere = replyingTo === comment.id && depth === 0;
+  const timecodeRanges = commentTimecodeRanges(comment);
 
   // Group reactions by emoji
   const reactionGroups = React.useMemo(() => {
@@ -533,7 +541,7 @@ function CommentItem({
         }
         showAnnotation(
           comment.annotation ? comment.annotation.drawing_data : null,
-          comment.annotation ? annotationRangeFor(comment) : null,
+          comment.annotation ? annotationRangesFor(comment) : null,
         );
       }}
     >
@@ -576,27 +584,37 @@ function CommentItem({
                 <button
                   className="inline-flex items-center gap-1 rounded-md bg-accent/15 px-1.5 py-0.5 text-[11px] font-mono text-accent hover:bg-accent/25 transition-colors"
                   onClick={() => {
-                    seekTo(comment.timecode_start!, true);
+                    seekTo(timecodeRanges[0]?.start ?? comment.timecode_start!, true);
                     setFocusedCommentId(comment.id);
                     if (comment.annotation) {
-                      showAnnotation(comment.annotation.drawing_data, annotationRangeFor(comment));
+                      showAnnotation(comment.annotation.drawing_data, annotationRangesFor(comment));
                     }
                   }}
                   title={t("Jump to timecode")}
                 >
                   <Clock className="h-2.5 w-2.5" />
-                  {formatTime(comment.timecode_start)}
-                  {comment.timecode_end !== null &&
-                    comment.timecode_end !== undefined && (
-                      <> — {formatTime(comment.timecode_end)}</>
-                    )}
+                  {timecodeRanges.length > 1 ? (
+                    timecodeRanges.map((range, index) => (
+                      <span key={index} className="inline-flex items-center gap-1">
+                        {index > 0 && <span className="text-accent/50">·</span>}
+                        {formatTime(range.start)}–{formatTime(range.end)}
+                      </span>
+                    ))
+                  ) : (
+                    <>
+                      {formatTime(comment.timecode_start)}
+                      {timecodeRanges.length === 1 && (
+                        <> — {formatTime(timecodeRanges[0].end)}</>
+                      )}
+                    </>
+                  )}
                 </button>
               )}
             {comment.annotation && (
               <button
                 className="inline-flex items-center justify-center h-5 w-5 rounded text-purple-400/70 hover:text-purple-400 hover:bg-purple-500/15 transition-colors"
                 onClick={() => {
-                  showAnnotation(comment.annotation!.drawing_data, annotationRangeFor(comment));
+                  showAnnotation(comment.annotation!.drawing_data, annotationRangesFor(comment));
                   setFocusedCommentId(comment.id);
                   if (
                     comment.timecode_start !== null &&
