@@ -280,6 +280,8 @@ describe('CommentInput annotation ranges', () => {
     expect(screen.queryByLabelText('Annotation start time (seconds)')).not.toBeInTheDocument()
     expect(screen.getByTestId('annotation-range-chip-0').textContent).toContain('00:00:02:00')
     expect(screen.getByTestId('annotation-range-chip-0').textContent).toContain('00:00:04:00')
+    // The timecode is display-only — ranges are chosen by the player handles.
+    expect(screen.getByTestId('annotation-range-chip-0').querySelector('button')).toBeNull()
 
     // The draft canvas hides outside the range: the store carries it too.
     expect(useReviewStore.getState().draftAnnotationRanges).toEqual([{ start: 2, end: 4 }])
@@ -357,12 +359,17 @@ describe('CommentInput annotation ranges', () => {
     expect(useReviewStore.getState().draftAnnotationRanges).toEqual([{ start: 2, end: 4 }])
   })
 
-  it('uses ranges dragged/set via the store when submitting (timeline handles write this way)', async () => {
+  it('uses ranges dragged/set via the store when submitting, updating the comment timecode live', async () => {
     const { onSubmit } = renderDrawing(2)
     act(() => {
       useReviewStore.getState().updateDraftAnnotationRange(0, 'start', 1.5)
       useReviewStore.getState().updateDraftAnnotationRange(0, 'end', 5.5)
     })
+    // This is what dragging a timeline handle does: the store update is the
+    // single source, and the comment-area timecode follows it immediately
+    // (before the pointer is released / the comment is submitted).
+    expect(screen.getByTestId('annotation-range-chip-0').textContent).toContain('00:00:01:12')
+    expect(screen.getByTestId('annotation-range-chip-0').textContent).toContain('00:00:05:12')
     await typeAndSubmit('adjusted by handles')
 
     expect(onSubmit.mock.calls[0][1]).toBe(1.5)
@@ -370,11 +377,16 @@ describe('CommentInput annotation ranges', () => {
     expect(onSubmit.mock.calls[0][7]).toEqual([{ start: 1.5, end: 5.5 }])
   })
 
-  it('clicking a timecode chip jumps to that range start', () => {
+  it('shows the timecode as display text (no seek button); only the remove control is a button', () => {
     renderDrawing(2)
+    expect(screen.getByTestId('annotation-range-chip-0').querySelector('button')).toBeNull()
+    expect(screen.queryByTitle('Jump to annotation range start')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Add range' }))
-    fireEvent.click(screen.getByTestId('annotation-range-chip-1').querySelector('button')!)
-    expect(useReviewStore.getState().playheadTime).toBe(4)
+    const chip = screen.getByTestId('annotation-range-chip-1')
+    // The only button in a multi-range chip is its remove control; the timecode
+    // itself is plain text.
+    expect(chip.querySelectorAll('button')).toHaveLength(1)
+    expect(chip.querySelector('button')?.getAttribute('aria-label')).toBe('Remove annotation range 2')
   })
 
   it('a plain text comment has no range chips and still submits no end time', async () => {

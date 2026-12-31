@@ -555,10 +555,6 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                 projectId={asset.project_id}
                 assetType={asset.asset_type}
                 playheadTimeOverride={isVideo ? localTime(transport.t, timingA) : undefined}
-                onSeekToTime={(time) => {
-                  transport.pause()
-                  transport.seekTo(time + timingA.offset)
-                }}
                 disableAnnotations={!canAuthor}
                 annotationActive={drawingSide === 'a'}
                 onToggleAnnotation={() => toggleDrawing('a')}
@@ -830,10 +826,6 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                 projectId={asset.project_id}
                 assetType={asset.asset_type}
                 playheadTimeOverride={isVideo ? localTime(transport.t, timingB) : undefined}
-                onSeekToTime={(time) => {
-                  transport.pause()
-                  transport.seekTo(time + timingB.offset)
-                }}
                 disableAnnotations={!canAuthor}
                 annotationActive={drawingSide === 'b'}
                 onToggleAnnotation={() => toggleDrawing('b')}

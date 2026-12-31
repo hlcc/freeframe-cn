@@ -1193,6 +1193,8 @@ describe('CompareOverlay annotation authoring', () => {
       fireEvent.pointerUp(startHandle, { pointerId: 1, clientX: 33.33 })
       expect(useReviewStore.getState().draftAnnotationRanges?.[0].start).toBeCloseTo(10, 1)
       expect(transportSeekTo).toHaveBeenLastCalledWith(expect.closeTo(10, 1))
+      // The comment-area timecode follows the dragged handle (display-only).
+      expect(screen.getByTestId('annotation-range-chip-0').textContent).toContain('00:00:10:00')
 
       // Adding a second interval gives that range its own handle pair too.
       fireEvent.click(screen.getByRole('button', { name: 'Add range' }))
@@ -1226,21 +1228,6 @@ describe('CompareOverlay annotation authoring', () => {
       { start: 12.5, end: 14.5 },
       { start: 14.5, end: 16.5 },
     ])
-  })
-
-  it('video: clicking an annotation timecode chip seeks the pane transport, not the global store', async () => {
-    render(
-      <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
-    )
-    fireEvent.click(screen.getByTitle('Draw annotation')) // pane B, local time 12.5
-    await waitFor(() =>
-      expect(useReviewStore.getState().draftAnnotationRanges).toEqual([{ start: 12.5, end: 14.5 }]),
-    )
-    fireEvent.click(screen.getByTestId('annotation-range-chip-0').querySelector('button')!)
-    expect(transportPause).toHaveBeenCalled()
-    expect(transportSeekTo).toHaveBeenLastCalledWith(12.5)
-    // Compare keeps its transport separate from the normal viewer's global seek.
-    expect(useReviewStore.getState().playheadTime).toBe(0)
   })
 
   it('image side-by-side: authoring is enabled and mounts a canvas over the active pane', () => {

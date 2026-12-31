@@ -58,12 +58,6 @@ interface CommentInputProps {
   onPauseVideo?: () => void;
   /** Compare mode: pane-local playhead seconds; replaces the global store playheadTime. */
   playheadTimeOverride?: number;
-  /**
-   * Compare mode: route annotation-range chip clicks to the pane-scoped
-   * transport (its clock is offset from the store's global seek). Omitted in
-   * the normal viewer / share review, where the store seekTo is used.
-   */
-  onSeekToTime?: (time: number, pause?: boolean) => void;
   /** Compare mode: hide drawing tools and never attach annotation payloads. */
   disableAnnotations?: boolean;
   /**
@@ -221,7 +215,6 @@ export function CommentInput({
   onCancelReply,
   onPauseVideo,
   playheadTimeOverride,
-  onSeekToTime,
   disableAnnotations,
   annotationActive,
   onToggleAnnotation,
@@ -246,7 +239,6 @@ export function CommentInput({
     draftAnnotationOwner,
     setDraftAnnotationRanges,
     clearDraftAnnotationRanges,
-    seekTo,
   } = useReviewStore();
   const playheadTime = playheadTimeOverride ?? storePlayheadTime;
   // Stable per-composer token: compare mounts two CommentInputs and only the
@@ -369,14 +361,6 @@ export function CommentInput({
     () => () => clearDraftAnnotationRanges(rangeOwnerId),
     [rangeOwnerId, clearDraftAnnotationRanges],
   );
-
-  function handleJumpToAnnotationRange(range: AnnotationTimeRange) {
-    // Pause at the range start so the drawing is visible on the frame it
-    // starts from; this is the clickable-timecode way to choose a range.
-    // Compare routes this through its offset-aware transport.
-    if (onSeekToTime) onSeekToTime(range.start, true);
-    else seekTo(range.start, true);
-  }
 
   function handleAddAnnotationRange() {
     // If the playhead sits inside an existing span, start the new span just
@@ -596,15 +580,13 @@ export function CommentInput({
                         : "border-amber-400/25 bg-amber-400/[0.08] text-amber-400/90",
                     )}
                   >
-                    <button
-                      type="button"
-                      onClick={() => handleJumpToAnnotationRange(range)}
-                      title={t("Jump to annotation range start")}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 hover:bg-amber-400/15"
-                    >
+                    {/* Display only: the range is chosen by dragging the two
+                        handles on the player control bar; this text follows
+                        those drags live. */}
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5">
                       <Clock className="h-2.5 w-2.5" />
                       {displayTime(range.start)} – {displayTime(range.end)}
-                    </button>
+                    </span>
                     {annotationRanges.length > 1 && (
                       <button
                         type="button"
