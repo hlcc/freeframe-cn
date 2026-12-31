@@ -431,6 +431,13 @@ export function ProgressBar({
       // otherwise a second finger (e.g. a two-handed grip) would hijack the seek.
       if (isDragging && e.pointerId !== activePointerIdRef.current) return
       const time = getTimeFromEvent(e.clientX)
+      // While a range is being edited the timecode lives in the comment area
+      // only: suppress the control bar's hover frame-preview / timecode
+      // tooltip. Track-drag seeking (if started) still works, just without it.
+      if (rangeEditing) {
+        if (isDragging) onSeek(time)
+        return
+      }
       setHoverTime(time)
       const track = trackRef.current
       if (track) {
@@ -447,7 +454,7 @@ export function ProgressBar({
       }
       seekPreview(time)
     },
-    [isDragging, getTimeFromEvent, onSeek, seekPreview],
+    [isDragging, getTimeFromEvent, onSeek, seekPreview, rangeEditing],
   )
 
   const handlePointerLeave = useCallback(() => {
@@ -699,7 +706,7 @@ export function ProgressBar({
       )}
 
       {/* Frame preview + time tooltip on bar hover */}
-      {hoverTime !== null && (
+      {hoverTime !== null && !rangeEditing && (
         <div
           data-testid="progress-bar-hover-tooltip"
           className="absolute -top-2 z-30 pointer-events-none"

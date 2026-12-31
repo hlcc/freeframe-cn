@@ -167,6 +167,17 @@ describe('ProgressBar annotation range handles', () => {
     expect(getAllByTestId('draft-range-span-1')).toHaveLength(1)
   })
 
+  it('suppresses the control-bar hover timecode preview while a range is being edited', () => {
+    useReviewStore.getState().setDraftAnnotationRanges('owner-a', [{ start: 20, end: 40 }])
+    const { getByTestId, queryByTestId } = render(
+      <ProgressBar currentTime={10} duration={100} onSeek={vi.fn()} />,
+    )
+    fireEvent.pointerMove(getByTestId('progress-bar-track'), { clientX: 100 })
+    // The range timecode is shown only in the comment area, not as a hover
+    // tooltip over the player control bar.
+    expect(queryByTestId('progress-bar-hover-tooltip')).not.toBeInTheDocument()
+  })
+
   it('keeps the normal playhead thumb when no annotation is being edited', () => {
     const { getByTestId, queryByTestId } = render(
       <ProgressBar currentTime={10} duration={100} onSeek={vi.fn()} />,
