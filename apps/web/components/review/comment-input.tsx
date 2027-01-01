@@ -586,7 +586,7 @@ export function CommentInput({
                 data-testid="annotation-range-summary"
                 role="group"
                 aria-label={t("Annotation range")}
-                className="ml-2 mt-[7px] flex max-w-[60%] shrink-0 flex-wrap items-center gap-1"
+                className="ml-2 mt-[7px] flex max-w-[50%] shrink-0 flex-wrap items-center gap-1"
               >
                 {annotationRanges.map((range, index) => {
                   const removeLabel = t("Remove annotation range {{index}}", {
