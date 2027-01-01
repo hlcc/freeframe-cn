@@ -1444,4 +1444,6 @@ export const zhCN: Record<string, string> = {
   "Annotation range {{index}} start handle": "标注区间 {{index}} 起点手柄",
   "Annotation range {{index}} end handle": "标注区间 {{index}} 终点手柄",
 
+  "Could not save annotation range": "无法保存标注区间",
+
 }

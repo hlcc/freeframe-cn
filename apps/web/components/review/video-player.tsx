@@ -25,6 +25,7 @@ import { useMediaQuery, MEDIA_SM } from "@/hooks/use-media-query";
 import { useReview } from "./review-provider";
 import { ProgressBar } from "./progress-bar";
 import type { Comment } from "@/types";
+import type { AnnotationTimeRange } from "@/lib/annotation-time";
 import { useT } from '@/i18n'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -53,6 +54,13 @@ interface VideoPlayerProps {
    * is often black or a slate.
    */
   poster?: string | null;
+  /** Edit a focused annotation comment's visible ranges through the bar handles. */
+  canEditAnnotation?: (comment: Comment) => boolean;
+  onAnnotationRangesChange?: (
+    commentId: string,
+    ranges: AnnotationTimeRange[],
+    commit: boolean,
+  ) => void;
 }
 
 // ─── Video frame constraint ──────────────────────────────────────────────────
@@ -148,6 +156,8 @@ export function VideoPlayer({
   initialStreamUrl,
   transportExtra,
   poster,
+  canEditAnnotation,
+  onAnnotationRangesChange,
 }: VideoPlayerProps) {
   const t = useT()
   const containerRef = useRef<HTMLDivElement>(null);
@@ -589,6 +599,8 @@ export function VideoPlayer({
           comments={comments}
           streamUrl={streamUrl}
           onSeek={seek}
+          canEditAnnotation={canEditAnnotation}
+          onAnnotationRangesChange={onAnnotationRangesChange}
         />
       </div>
 

@@ -28,6 +28,10 @@ vi.mock('next/navigation', async () => {
 // Per-side capture: record which version's hook instance received each create.
 const createComment = vi.fn().mockResolvedValue({})
 const createCommentCalls: Array<{ versionId: string | null; args: unknown[] }> = []
+// Range editing on a focused saved comment goes through the same useComments
+// hook object; the mock at least has to expose the two methods it calls.
+const updateAnnotationRanges = vi.fn().mockResolvedValue(undefined)
+const mutateComments = vi.fn().mockResolvedValue(undefined)
 // Per-side comments fixture keyed by versionId — lets a single test give one
 // side (and only that side) markers/comments without touching the other side.
 const commentsByVersion: Record<string, unknown[]> = {}
@@ -41,6 +45,8 @@ vi.mock('@/hooks/use-comments', () => ({
     },
     resolveComment: vi.fn(), deleteComment: vi.fn(),
     addReaction: vi.fn(), removeReaction: vi.fn(),
+    updateAnnotationRanges,
+    mutate: mutateComments,
   }),
 }))
 let streamUrl: string | null = null
@@ -146,6 +152,8 @@ beforeEach(() => {
   replace.mockClear()
   createComment.mockClear()
   createCommentCalls.length = 0
+  updateAnnotationRanges.mockClear()
+  mutateComments.mockClear()
   for (const k of Object.keys(commentsByVersion)) delete commentsByVersion[k]
   transportSeekTo.mockClear()
   transportToggle.mockClear()
@@ -1238,6 +1246,101 @@ describe('CompareOverlay annotation authoring', () => {
     )
     fireEvent.click(screen.getByTitle('Draw annotation')) // pane B (right panel open)
     expect(screen.getByTestId('annotation-canvas')).toBeInTheDocument()
+  })
+})
+
+describe('CompareOverlay saved annotation range editing', () => {
+  const DRAWING = { objects: [], _canvasWidth: 640, _canvasHeight: 360 }
+
+  function mockTrackRect() {
+    return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, right: 200, bottom: 8, width: 200, height: 8, x: 0, y: 0, toJSON() {},
+    })
+  }
+
+  it('a focused, editable saved annotation gets range handles; dragging saves the new ranges', () => {
+    const rectSpy = mockTrackRect()
+    try {
+      commentsByVersion['v-1'] = [
+        makeComment('c1', 'v-1', {
+          timecode_end: 7,
+          annotation: {
+            id: 'ann1', comment_id: 'c1', drawing_data: DRAWING,
+            ranges: [{ start: 5, end: 7 }],
+          },
+        }),
+      ]
+      render(
+        <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} canModerate />,
+      )
+      fireEvent.click(screen.getByTestId('marker-a-c1'))
+      const endHandle = screen.getByTestId('compare-annotation-range-handle-0-end')
+      expect(screen.getByTestId('compare-annotation-range-handle-0-start')).toBeInTheDocument()
+
+      // Range end 7s → 10s on the 60s / 200px shared bar.
+      fireEvent.pointerDown(endHandle, { pointerId: 1, clientX: (7 / 60) * 200, isPrimary: true, button: 0 })
+      fireEvent.pointerMove(endHandle, { pointerId: 1, clientX: (10 / 60) * 200 })
+      fireEvent.pointerUp(endHandle, { pointerId: 1, clientX: (10 / 60) * 200 })
+      expect(updateAnnotationRanges).toHaveBeenCalledWith('c1', [{ start: 5, end: 10 }])
+    } finally {
+      rectSpy.mockRestore()
+    }
+  })
+
+  it('a comment-row click carries its ranges into the pane overlay (hidden outside the range)', () => {
+    commentsByVersion['v-3'] = [
+      makeComment('c9', 'v-3', {
+        timecode_end: 7,
+        annotation: {
+          id: 'ann9', comment_id: 'c9', drawing_data: DRAWING,
+          ranges: [{ start: 5, end: 7 }],
+        },
+      }),
+    ]
+    const { rerender } = render(
+      <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
+    )
+    fireEvent.click(screen.getByText('Fix the color grade'))
+    expect(transportTime).toBe(5)
+    expect(screen.getAllByTestId('annotation-overlay')).toHaveLength(1)
+
+    transportTime = 8
+    rerender(
+      <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
+    )
+    expect(screen.queryByTestId('annotation-overlay')).not.toBeInTheDocument()
+
+    transportTime = 6
+    rerender(
+      <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
+    )
+    expect(screen.getAllByTestId('annotation-overlay')).toHaveLength(1)
+  })
+
+  it('deleting the shown annotation comment removes its pane drawing and range handles', async () => {
+    commentsByVersion['v-3'] = [
+      makeComment('c9', 'v-3', {
+        timecode_end: 7,
+        annotation: {
+          id: 'ann9', comment_id: 'c9', drawing_data: DRAWING,
+          ranges: [{ start: 5, end: 7 }],
+        },
+      }),
+    ]
+    render(
+      <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} canModerate />,
+    )
+    fireEvent.click(screen.getByText('Fix the color grade'))
+    expect(screen.getAllByTestId('annotation-overlay')).toHaveLength(1)
+    expect(screen.getByTestId('compare-annotation-range-handle-0-start')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByLabelText('Comment actions'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => {
+      expect(screen.queryByTestId('annotation-overlay')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('compare-annotation-range-handle-0-start')).not.toBeInTheDocument()
+    })
+    expect(useReviewStore.getState().focusedCommentId).toBeNull()
   })
 })
 

@@ -6,7 +6,11 @@ import { Columns2, FlipHorizontal2, MessageSquare, Volume2, VolumeX, X } from 'l
 import { cn } from '@/lib/utils'
 import { useReviewStore } from '@/stores/review-store'
 import { useAuthStore } from '@/stores/auth-store'
-import { useComments } from '@/hooks/use-comments'
+import {
+  useComments,
+  findCommentInTree,
+  withCommentAnnotationRanges,
+} from '@/hooks/use-comments'
 import { useStreamUrl } from '@/hooks/use-stream-url'
 import { localTime, offsetPairKey, resolveOffsets, type SideTiming } from '@/lib/compare-time'
 import { annotationRangesFor, isTimeInAnnotationRanges, type AnnotationTimeRange } from '@/lib/annotation-time'
@@ -44,7 +48,13 @@ interface CompareCommentPanelProps {
   offset: number
   seekTo(time: number): void
   pause(): void
-  showAnnotation(side: 'a' | 'b', drawing: Record<string, unknown> | null): void
+  showAnnotation(
+    side: 'a' | 'b',
+    drawing: Record<string, unknown> | null,
+    ranges?: AnnotationTimeRange[] | null,
+  ): void
+  /** The overlay's own annotation state must go too when a comment is removed. */
+  onDeleted(side: 'a' | 'b'): void
 }
 
 // Keep the comment subscription and its mutation callbacks inside the memo
@@ -53,7 +63,7 @@ interface CompareCommentPanelProps {
 // Only pane configuration changes and actual comment updates enter.
 const CompareCommentPanel = React.memo(function CompareCommentPanel({
   assetId, versionId, side, currentUserId, canModerate, offset,
-  seekTo, pause, showAnnotation,
+  seekTo, pause, showAnnotation, onDeleted,
 }: CompareCommentPanelProps) {
   const comments = useComments(assetId, versionId)
   return (
@@ -62,7 +72,10 @@ const CompareCommentPanel = React.memo(function CompareCommentPanel({
       currentUserId={currentUserId}
       canModerate={canModerate}
       onResolve={comments.resolveComment}
-      onDelete={comments.deleteComment}
+      onDelete={async (commentId) => {
+        await comments.deleteComment(commentId)
+        onDeleted(side)
+      }}
       onAddReaction={comments.addReaction}
       onRemoveReaction={comments.removeReaction}
       onReply={() => {}}
@@ -73,7 +86,7 @@ const CompareCommentPanel = React.memo(function CompareCommentPanel({
         seekTo(tc + offset)
         if (shouldPause) pause()
       }}
-      onShowAnnotation={(drawing) => showAnnotation(side, drawing)}
+      onShowAnnotation={(drawing, ranges) => showAnnotation(side, drawing, ranges ?? null)}
       exportVersionId={versionId}
     />
   )
@@ -322,6 +335,19 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
     },
     [],
   )
+  // A deleted comment must not leave its drawing or range handles behind: the
+  // store-focused id is cleared by useComments.deleteComment, and this drops
+  // compare's own per-side annotation state as well.
+  const clearShownAnnotations = React.useCallback(() => {
+    setAnnotationA(null)
+    setAnnotationRangesA(null)
+    setAnnotationB(null)
+    setAnnotationRangesB(null)
+    setLastAnnotationSide(null)
+    setDrawingSide(null)
+    setFocusedCommentId(null)
+  }, [setFocusedCommentId])
+
   // Normal-player parity: starting playback clears the shown drawing — a
   // frame-anchored annotation must not sit over moving video. Every play
   // trigger (scrubber button, space key) funnels through transport.isPlaying.
@@ -443,6 +469,53 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
     drawingSide === 'a' ? paneTimeA : paneTimeB,
   )
 
+  // A focused saved annotation comment can be edited through the same range
+  // handles while its pane owns the bar (and the viewer is its author or a
+  // moderator). Its ranges are pane-local, like the comments themselves.
+  const focusedRangeComment =
+    lastAnnotationSide === 'a'
+      ? sideA.comments.find((c) => c.id === focusedCommentId)
+      : lastAnnotationSide === 'b'
+        ? sideB.comments.find((c) => c.id === focusedCommentId)
+        : undefined
+  const focusedRangeEditable =
+    !!focusedRangeComment &&
+    !!(focusedRangeComment as any).annotation &&
+    !drawingSide &&
+    (focusedRangeComment.author_id === user?.id || canModerate)
+  const selectedAnnotationSide = focusedRangeEditable ? lastAnnotationSide : null
+  const selectedAnnotationRanges = focusedRangeEditable
+    ? lastAnnotationSide === 'a'
+      ? annotationRangesA
+      : annotationRangesB
+    : null
+
+  const handleSelectedAnnotationRangesChange = (
+    ranges: AnnotationTimeRange[],
+    commit: boolean,
+  ) => {
+    const side = lastAnnotationSide
+    if (!focusedCommentId || !side) return
+    if (side === 'a') setAnnotationRangesA(ranges)
+    else setAnnotationRangesB(ranges)
+
+    const hook = side === 'a' ? sideA : sideB
+    void hook.mutate(
+      (current) =>
+        current ? withCommentAnnotationRanges(current, focusedCommentId, ranges) : current,
+      { revalidate: false },
+    )
+    if (!commit) return
+    void hook.updateAnnotationRanges(focusedCommentId, ranges).catch(async () => {
+      // Roll the local ranges back to whatever the server still has.
+      const refreshed = await hook.mutate()
+      const restored = findCommentInTree(refreshed ?? [], focusedCommentId)
+      const restoredRanges = restored ? annotationRangesFor(restored as any) : null
+      if (side === 'a') setAnnotationRangesA(restoredRanges)
+      else setAnnotationRangesB(restoredRanges)
+    })
+  }
+
   // Video wipe: divider position (percent of the stage) and the stage the
   // divider is dragged across.
   const [videoSplit, setVideoSplit] = React.useState(50)
@@ -548,6 +621,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                 seekTo={transport.seekTo}
                 pause={transport.pause}
                 showAnnotation={showAnnotationFor}
+                onDeleted={clearShownAnnotations}
               />
               {canComment && (
               <CommentInput
@@ -698,6 +772,9 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                 timingA={timingA}
                 timingB={timingB}
                 annotationRangeSide={drawingSide}
+                selectedAnnotationRanges={selectedAnnotationRanges}
+                selectedAnnotationSide={selectedAnnotationSide}
+                onSelectedAnnotationRangesChange={handleSelectedAnnotationRangesChange}
                 onMarkerClick={handleMarkerClick}
                 labelA={badgeA}
                 labelB={badgeB}
@@ -819,6 +896,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                 seekTo={transport.seekTo}
                 pause={transport.pause}
                 showAnnotation={showAnnotationFor}
+                onDeleted={clearShownAnnotations}
               />
               {canComment && (
               <CommentInput

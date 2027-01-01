@@ -37,6 +37,7 @@ from ..models.user import User, GuestUser
 from packages.transcoder.input_policy import upload_input_args
 from ..models.share import ShareLink, ShareLinkActivity, ShareActivityAction, SharePermission
 from ..schemas.comment import (
+    AnnotationRangesUpdate,
     AnnotationResponse,
     AttachmentResponse,
     AttachmentUploadRequest,
@@ -817,6 +818,43 @@ def update_comment(
     if comment.author_id != current_user.id:
         _require_comment_moderator(db, asset, current_user, "Can only edit your own comments")
     comment.body = body.body
+    comment.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(comment)
+    return _build_comment_response(
+        comment, db, current_user_id=current_user.id, include_guest_email=True,
+    )
+
+
+@router.patch("/comments/{comment_id}/annotation-ranges", response_model=CommentResponse)
+def update_comment_annotation_ranges(
+    comment_id: uuid.UUID,
+    body: AnnotationRangesUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Replace an annotation comment's visible time ranges.
+
+    The drawing itself stays untouched; only ``annotations.ranges`` and the
+    comment's overall ``timecode_start``/``timecode_end`` mirror change. Same
+    permission as editing the comment: the author, or a project moderator.
+    """
+    comment, asset = _get_reachable_comment(db, comment_id, current_user)
+    if comment.author_id != current_user.id:
+        _require_comment_moderator(db, asset, current_user, "Can only edit your own comments")
+
+    annotation = (
+        db.query(Annotation)
+        .filter(Annotation.comment_id == comment.id)
+        .first()
+    )
+    if annotation is None:
+        raise HTTPException(status_code=404, detail="This comment has no annotation")
+
+    ranges = [r.model_dump() for r in body.ranges]
+    annotation.ranges = ranges
+    comment.timecode_start = min(r["start"] for r in ranges)
+    comment.timecode_end = max(r["end"] for r in ranges)
     comment.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(comment)

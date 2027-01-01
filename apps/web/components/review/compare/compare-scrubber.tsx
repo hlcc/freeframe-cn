@@ -35,6 +35,10 @@ interface CompareScrubberProps {
   /** Which pane is currently authoring an annotation; its draft ranges get the
    * two draggable edge handles on the shared transport bar. */
   annotationRangeSide?: 'a' | 'b' | null
+  /** A focused, editable saved comment's ranges (pane-local) on the shared bar. */
+  selectedAnnotationRanges?: AnnotationTimeRange[] | null
+  selectedAnnotationSide?: 'a' | 'b' | null
+  onSelectedAnnotationRangesChange?: (ranges: AnnotationTimeRange[], commit: boolean) => void
   timingA: SideTiming
   timingB: SideTiming
   onMarkerClick(side: 'a' | 'b', marker: ScrubberMarker): void
@@ -186,7 +190,7 @@ function OffsetStepper({ side, label, offset, fps, onOffsetChange }: {
 
 export function CompareScrubber(props: CompareScrubberProps) {
   const tr = useT()
-  const { t, total, isPlaying, fps, onToggle, onSeek, onStepFrame, markersA, markersB, timingA, timingB, onMarkerClick, onOffsetChange, labelA, labelB, onResetOffsets, annotationRangeSide } = props
+  const { t, total, isPlaying, fps, onToggle, onSeek, onStepFrame, markersA, markersB, timingA, timingB, onMarkerClick, onOffsetChange, labelA, labelB, onResetOffsets, annotationRangeSide, selectedAnnotationRanges, selectedAnnotationSide, onSelectedAnnotationRangesChange } = props
   const trackRef = React.useRef<HTMLDivElement>(null)
   const draftAnnotationRanges = useReviewStore((s) => s.draftAnnotationRanges)
   const updateDraftAnnotationRange = useReviewStore((s) => s.updateDraftAnnotationRange)
@@ -202,10 +206,34 @@ export function CompareScrubber(props: CompareScrubberProps) {
     index: number
     edge: 'start' | 'end'
   } | null>(null)
-  const rangeTiming =
-    annotationRangeSide === 'a' ? timingA : annotationRangeSide === 'b' ? timingB : null
-  const rangeEditing =
-    !!rangeTiming && !!draftAnnotationRanges && draftAnnotationRanges.length > 0 && total > 0
+  const draftRangeEditing =
+    !!annotationRangeSide && !!draftAnnotationRanges && draftAnnotationRanges.length > 0
+  const selectedRangeEditing =
+    !draftRangeEditing &&
+    !!selectedAnnotationSide &&
+    !!selectedAnnotationRanges &&
+    selectedAnnotationRanges.length > 0
+  const rangeSide = draftRangeEditing
+    ? annotationRangeSide
+    : selectedRangeEditing
+      ? selectedAnnotationSide
+      : null
+  const rangeTiming = rangeSide === 'a' ? timingA : rangeSide === 'b' ? timingB : null
+  const handleRanges = React.useMemo<AnnotationTimeRange[]>(
+    () =>
+      draftRangeEditing
+        ? draftAnnotationRanges ?? []
+        : selectedRangeEditing
+          ? selectedAnnotationRanges ?? []
+          : [],
+    [
+      draftRangeEditing,
+      draftAnnotationRanges,
+      selectedRangeEditing,
+      selectedAnnotationRanges,
+    ],
+  )
+  const rangeEditing = !!rangeTiming && handleRanges.length > 0 && total > 0
 
   // Pointer Events throughout, mirroring progress-bar.tsx: a click-only
   // handler here means a finger can tap-seek once but never drag, since
@@ -234,7 +262,7 @@ export function CompareScrubber(props: CompareScrubberProps) {
       local: number,
       index: number,
       edge: 'start' | 'end',
-      range: AnnotationTimeRange | undefined = draftAnnotationRanges?.[index],
+      range: AnnotationTimeRange | undefined = handleRanges[index],
     ): number => {
       const bounded = Math.max(0, Math.min(rangeTiming?.duration ?? total, local))
       if (!range) return bounded
@@ -243,7 +271,45 @@ export function CompareScrubber(props: CompareScrubberProps) {
       }
       return Math.max(bounded, range.start + MIN_ANNOTATION_RANGE_SECONDS)
     },
-    [draftAnnotationRanges, rangeTiming, total],
+    [handleRanges, rangeTiming, total],
+  )
+
+  const updateHandleRanges = React.useCallback(
+    (index: number, edge: 'start' | 'end', local: number, commit: boolean) => {
+      if (draftRangeEditing) {
+        updateDraftAnnotationRange(index, edge, local)
+        return
+      }
+      if (selectedRangeEditing && onSelectedAnnotationRangesChange) {
+        const current = handleRanges[index]
+        if (!current) return
+        const rounded = Math.round(local * 100) / 100
+        const next =
+          edge === 'start'
+            ? {
+                start: Math.max(
+                  0,
+                  Math.min(rounded, current.end - MIN_ANNOTATION_RANGE_SECONDS),
+                ),
+                end: current.end,
+              }
+            : {
+                start: current.start,
+                end: Math.max(rounded, current.start + MIN_ANNOTATION_RANGE_SECONDS),
+              }
+        onSelectedAnnotationRangesChange(
+          handleRanges.map((range, i) => (i === index ? next : range)),
+          commit,
+        )
+      }
+    },
+    [
+      draftRangeEditing,
+      selectedRangeEditing,
+      onSelectedAnnotationRangesChange,
+      handleRanges,
+      updateDraftAnnotationRange,
+    ],
   )
 
   const beginRangeDrag = React.useCallback(
@@ -258,10 +324,10 @@ export function CompareScrubber(props: CompareScrubberProps) {
       rangeDragRef.current = { pointerId: e.pointerId, index, edge }
       setActiveRangeHandle({ index, edge })
       e.currentTarget.setPointerCapture?.(e.pointerId)
-      const range = draftAnnotationRanges?.[index]
+      const range = handleRanges[index]
       if (range) onSeek((edge === 'start' ? range.start : range.end) + rangeTiming.offset)
     },
-    [draftAnnotationRanges, onSeek, rangeTiming],
+    [handleRanges, onSeek, rangeTiming],
   )
 
   const applyRangeDrag = React.useCallback(
@@ -275,10 +341,10 @@ export function CompareScrubber(props: CompareScrubberProps) {
         drag.index,
         drag.edge,
       )
-      updateDraftAnnotationRange(drag.index, drag.edge, local)
+      updateHandleRanges(drag.index, drag.edge, local, false)
       onSeek(local + rangeTiming.offset)
     },
-    [clampLocalRangeEdge, getTimeFromEvent, onSeek, rangeTiming, updateDraftAnnotationRange],
+    [clampLocalRangeEdge, getTimeFromEvent, onSeek, rangeTiming, updateHandleRanges],
   )
 
   const endRangeDrag = React.useCallback((pointerId?: number) => {
@@ -287,6 +353,24 @@ export function CompareScrubber(props: CompareScrubberProps) {
     rangeDragRef.current = null
     setActiveRangeHandle(null)
   }, [])
+
+  const finishRangeDrag = React.useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      const drag = rangeDragRef.current
+      if (!drag || drag.pointerId !== e.pointerId || !rangeTiming) return
+      e.stopPropagation()
+      const transportTime = getTimeFromEvent(e.clientX)
+      const local = clampLocalRangeEdge(
+        localTime(transportTime, rangeTiming),
+        drag.index,
+        drag.edge,
+      )
+      updateHandleRanges(drag.index, drag.edge, local, true)
+      onSeek(local + rangeTiming.offset)
+      endRangeDrag(e.pointerId)
+    },
+    [clampLocalRangeEdge, endRangeDrag, getTimeFromEvent, onSeek, rangeTiming, updateHandleRanges],
+  )
 
   const nudgeRangeHandle = React.useCallback(
     (
@@ -297,7 +381,7 @@ export function CompareScrubber(props: CompareScrubberProps) {
       if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !rangeTiming) return
       e.preventDefault()
       e.stopPropagation()
-      const range = draftAnnotationRanges?.[index]
+      const range = handleRanges[index]
       if (!range) return
       const step = e.shiftKey ? 1 : 0.1
       const current = edge === 'start' ? range.start : range.end
@@ -306,10 +390,10 @@ export function CompareScrubber(props: CompareScrubberProps) {
         index,
         edge,
       )
-      updateDraftAnnotationRange(index, edge, local)
+      updateHandleRanges(index, edge, local, true)
       onSeek(local + rangeTiming.offset)
     },
-    [clampLocalRangeEdge, draftAnnotationRanges, onSeek, rangeTiming, updateDraftAnnotationRange],
+    [clampLocalRangeEdge, handleRanges, onSeek, rangeTiming, updateHandleRanges],
   )
 
   const handlePointerDown = React.useCallback(
@@ -414,7 +498,7 @@ export function CompareScrubber(props: CompareScrubberProps) {
               range, mapped from pane-local time through this side's offset. */}
           {rangeEditing &&
             rangeTiming &&
-            draftAnnotationRanges?.map((range, index) => {
+            handleRanges.map((range, index) => {
               const left = markerPosition(range.start, rangeTiming, total) * 100
               const right = markerPosition(range.end, rangeTiming, total) * 100
               return (
@@ -430,7 +514,7 @@ export function CompareScrubber(props: CompareScrubberProps) {
           {rangeEditing &&
             rangeTiming &&
             // eslint-disable-next-line react-hooks/refs -- handle callbacks close over the drag ref
-            draftAnnotationRanges?.map((range, index) =>
+            handleRanges.map((range, index) =>
               (['start', 'end'] as const).map((edge) => {
                 const local = edge === 'start' ? range.start : range.end
                 const handleLabel =
@@ -448,10 +532,7 @@ export function CompareScrubber(props: CompareScrubberProps) {
                     title={handleLabel}
                     onPointerDown={(e) => beginRangeDrag(e, index, edge)}
                     onPointerMove={applyRangeDrag}
-                    onPointerUp={(e) => {
-                      applyRangeDrag(e)
-                      endRangeDrag(e.pointerId)
-                    }}
+                    onPointerUp={finishRangeDrag}
                     onPointerCancel={(e) => {
                       if (rangeDragRef.current?.pointerId === e.pointerId) {
                         e.stopPropagation()

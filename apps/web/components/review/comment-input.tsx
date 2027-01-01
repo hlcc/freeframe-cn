@@ -250,6 +250,7 @@ export function CommentInput({
     setDrawingColor,
     setPendingAnnotation,
     setActiveAnnotation,
+    setFocusedCommentId,
     draftAnnotationRanges,
     draftAnnotationOwner,
     setDraftAnnotationRanges,
@@ -543,6 +544,7 @@ export function CommentInput({
         clear(); // Clear Fabric.js canvas so stale annotations don't attach to next comment
         setIsDrawingMode(false); // Exit drawing mode after submitting annotation
         setActiveAnnotation(null); // Clear any active annotation overlay
+        setFocusedCommentId(null); // The previously focused comment is no longer the subject
         clearDraftAnnotationRanges(rangeOwnerId);
       }
       if (replyToId && onCancelReply) onCancelReply();

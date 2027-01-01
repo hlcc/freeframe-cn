@@ -133,6 +133,16 @@
     范围条，同时保留可点击的评论头像标记；点击评论 / 标记会把整组区间一起带给显示层。
   - **旧数据**：`annotations.ranges` 为空时回退到评论的 `timecode_start` → `timecode_end`；
     只有起点没有终点的旧标注按默认 2 秒窗口（从 timecode_start 起算）显示。
+  - **修改已保存的区间**：点击（选中）带标注的评论后，播放器进度条会重新显示该评论
+    每个区间的两个手柄（起点在上、终点在下），评论输入框仍保持原样。仅评论作者或项目
+    owner 可拖动（其他查看者不显示手柄）；拖动时该评论在评论区的范围时间码徽标与时间轴
+    范围条实时更新，松手（或方向键调整）通过
+    `PATCH /comments/{comment_id}/annotation-ranges` 保存 `annotations.ranges` 并同步
+    评论的 `timecode_start/end` 镜像；保存失败会重新拉取并回滚显示、提示错误。
+    对比模式同样支持（按各 pane 的 offset 换算），评论点击也会正确带上整组区间。
+  - **删除清理**：删除当前正在显示/聚焦的评论（或删除其父评论，聚焦的是其回复）后，
+    会清空 `focusedCommentId` 与 `activeAnnotation`；解读层、时间轴范围条和头像标记一起
+    消失，不再残留「幽灵标记」。对比模式同时清空自身的 per-side 标注状态。
 - **文件**：`lib/annotation-time.ts`（多区间解析 / 默认值 / 可见性判定 / 旧数据回退）、
   `stores/review-store.ts`（`activeAnnotationRanges`、带 owner 的
   `draftAnnotationRanges` 与手柄更新动作）、`comment-input.tsx`（输入框内只读时间码 pill、
@@ -141,7 +151,8 @@
   （多区间徽标与整组区间传递）、`annotation-overlay.tsx`、`video-player.tsx`、
   `hooks/use-video-player.ts`、`compare/compare-overlay.tsx`、
   `share/share-review-screen.tsx`、`hooks/use-comments.ts`、查看器 `page.tsx`。
-  后端：`models/comment.py`、`schemas/comment.py`、`routers/comments.py`、
+  后端：`models/comment.py`、`schemas/comment.py`、`routers/comments.py`
+  （含 `PATCH /comments/{comment_id}/annotation-ranges`、`AnnotationRangesUpdate`）、
   `alembic/versions/c7a1e2f3d4b5_annotation_ranges.py`。
 - **测试**：`lib/__tests__/annotation-time.test.ts`（含 3.875 秒回归），
   `components/review/__tests__/comment-input.test.tsx`（输入框内时间码 / 多区间 / 手柄写回 store）、
@@ -149,8 +160,10 @@
   `compare/__tests__/compare-overlay.test.tsx`（对比模式手柄与多区间提交）、
   `annotation-overlay-frame.test.tsx`、`comment-overrides.test.tsx`（多区间徽标）、
   `video-player-shuttle.test.tsx`、`hooks/__tests__/use-video-player-play-retry.test.tsx`、
-  `stores/__tests__/review-store.test.ts`；后端 `test_comment_input_bounds.py`
-  （多区间 / 旧客户端回填 / 非法区间 / 访客）与 `test_comment_reply_integrity.py`（回复区间）。
+  `stores/__tests__/review-store.test.ts`、`hooks/__tests__/use-comments.test.ts`、
+  `hooks/__tests__/use-comments-range-edit.test.tsx`（删除清理 / 区间更新调用）；后端
+  `test_comment_input_bounds.py`（多区间 / 旧客户端回填 / 非法区间 / 访客 / 更新区间与校验）
+  与 `test_comment_reply_integrity.py`（回复区间）。
 
 ## 升级步骤（合并上游时）
 

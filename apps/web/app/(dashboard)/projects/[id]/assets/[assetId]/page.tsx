@@ -24,7 +24,11 @@ import { videoPoster, type PosterAfterChange } from '@/lib/video-poster'
 import { CompareOverlay } from '@/components/review/compare/compare-overlay'
 import { useReviewStore } from '@/stores/review-store'
 import { useAuthStore } from '@/stores/auth-store'
-import { useComments } from '@/hooks/use-comments'
+import {
+  useComments,
+  findCommentInTree,
+  withCommentAnnotationRanges,
+} from '@/hooks/use-comments'
 import { useSSE } from '@/hooks/use-sse'
 import { api } from '@/lib/api'
 import { isInDialogOrMenu } from '@/lib/key-target'
@@ -36,7 +40,11 @@ import { useBreadcrumbStore } from '@/stores/breadcrumb-store'
 import { useViewStore } from '@/stores/view-store'
 import { sortAssets } from '@/lib/sort-assets'
 import { canCompare } from '@/lib/compare-time'
-import { annotationRangesFor, isTimeInAnnotationRanges, type AnnotationTimeRange } from '@/lib/annotation-time'
+import {
+  annotationRangesFor,
+  isTimeInAnnotationRanges,
+  type AnnotationTimeRange,
+} from '@/lib/annotation-time'
 import { verdictsKey } from '@/lib/verdicts'
 import {
   ArrowLeft,
@@ -225,6 +233,8 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
     createComment,
     resolveComment,
     deleteComment,
+    updateAnnotationRanges,
+    mutate: mutateComments,
     addReaction,
     removeReaction,
   } = useComments(asset?.id || '', currentVersion?.id || '')
@@ -354,6 +364,34 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [prevAsset, nextAsset, searchParams])
 
+  // Dragging the handles of a focused saved annotation comment. The comment
+  // tree is patched optimistically so the comment badge and timeline spans
+  // follow the drag live; the overlay's gating ranges follow too. On release
+  // the new spans are saved; a failed save revalidates and restores the ranges.
+  const handleAnnotationRangesChange = useCallback(
+    (commentId: string, ranges: AnnotationTimeRange[], commit: boolean) => {
+      void mutateComments(
+        (current) =>
+          current ? withCommentAnnotationRanges(current, commentId, ranges) : current,
+        { revalidate: false },
+      )
+      const store = useReviewStore.getState()
+      if (store.focusedCommentId === commentId) store.setActiveAnnotationRanges(ranges)
+      if (!commit) return
+      void updateAnnotationRanges(commentId, ranges).catch(async () => {
+        toast.error(t('Could not save annotation range'))
+        const refreshed = await mutateComments()
+        const still = useReviewStore.getState()
+        if (still.focusedCommentId === commentId) {
+          const target = findCommentInTree(refreshed ?? [], commentId)
+          still.setActiveAnnotationRanges(target ? annotationRangesFor(target) : null)
+        }
+      })
+    },
+    [mutateComments, updateAnnotationRanges, toast, t],
+  )
+
+
   if (isLoading || !asset) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -469,6 +507,10 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
             assetId={asset.id}
             comments={comments}
             className="flex-1 min-h-0"
+            // The viewer's own comment, or a project owner moderating: only
+            // then do the saved annotation's range handles become draggable.
+            canEditAnnotation={(c) => c.author_id === user?.id || canModerate}
+            onAnnotationRangesChange={handleAnnotationRangesChange}
             poster={videoPoster(currentVersion, asset.thumbnail_url, posterAfterChange)}
             transportExtra={
               // A chosen thumbnail (#703), in the transport bar beside the

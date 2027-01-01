@@ -428,3 +428,79 @@ def test_a_guest_comment_can_carry_annotation_ranges(world):
     assert r.json()["annotation"]["ranges"] == ranges
     [listed] = world.guest.get(f"/share/{world.link.token}/comments").json()
     assert listed["annotation"]["ranges"] == ranges
+
+
+# ── editing a comment's annotation ranges ────────────────────────────────────
+
+def _annotated(world, body="editable circle"):
+    r = world.member.post(
+        f"/assets/{world.asset.id}/comments",
+        json={
+            "body": body,
+            "version_id": str(world.version.id),
+            "timecode_start": 2.0,
+            "timecode_end": 4.0,
+            "annotation": {
+                "drawing_data": {"objects": []},
+                "ranges": [{"start": 2.0, "end": 4.0}],
+            },
+        },
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_a_comment_annotation_ranges_can_be_updated(world):
+    created = _annotated(world)
+    new_ranges = [
+        {"start": 1.5, "end": 3.0},
+        {"start": 8.0, "end": 10.5},
+    ]
+    r = world.member.patch(
+        f"/comments/{created['id']}/annotation-ranges",
+        json={"ranges": new_ranges},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["annotation"]["ranges"] == new_ranges
+    assert body["timecode_start"] == 1.5
+    assert body["timecode_end"] == 10.5
+
+    [listed] = world.member.get(
+        f"/assets/{world.asset.id}/comments?version_id={world.version.id}"
+    ).json()
+    assert listed["annotation"]["ranges"] == new_ranges
+    assert listed["timecode_end"] == 10.5
+
+
+@pytest.mark.parametrize("ranges", [
+    [],
+    [{"start": 4.0, "end": 4.0}],
+    [{"start": 5.0, "end": 2.0}],
+    [{"start": -1.0, "end": 2.0}],
+])
+def test_annotation_range_update_refuses_invalid_ranges(world, ranges):
+    created = _annotated(world)
+    r = world.member.patch(
+        f"/comments/{created['id']}/annotation-ranges",
+        json={"ranges": ranges},
+    )
+    assert r.status_code == 422, r.text
+    # The stored range is untouched.
+    [listed] = world.member.get(
+        f"/assets/{world.asset.id}/comments?version_id={world.version.id}"
+    ).json()
+    assert listed["annotation"]["ranges"] == [{"start": 2.0, "end": 4.0}]
+
+
+def test_annotation_range_update_needs_an_annotation(world):
+    r = world.member.post(
+        f"/assets/{world.asset.id}/comments",
+        json={"body": "just text", "version_id": str(world.version.id)},
+    )
+    assert r.status_code == 201, r.text
+    r = world.member.patch(
+        f"/comments/{r.json()['id']}/annotation-ranges",
+        json={"ranges": [{"start": 1.0, "end": 2.0}]},
+    )
+    assert r.status_code == 404

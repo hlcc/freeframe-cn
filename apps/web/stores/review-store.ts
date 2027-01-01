@@ -38,6 +38,8 @@ interface ReviewState {
     data: Record<string, unknown> | null,
     ranges?: AnnotationTimeRange[] | null,
   ) => void
+  /** Update the shown annotation's spans without replacing its drawing. */
+  setActiveAnnotationRanges: (ranges: AnnotationTimeRange[] | null) => void
   setDraftAnnotationRanges: (owner: string, ranges: AnnotationTimeRange[]) => void
   clearDraftAnnotationRanges: (owner: string) => void
   updateDraftAnnotationRange: (index: number, edge: 'start' | 'end', time: number) => void
@@ -106,6 +108,10 @@ export const useReviewStore = create<ReviewState>()((set) => ({
 
   setActiveAnnotation: (data, ranges = null) => {
     set({ activeAnnotation: data, activeAnnotationRanges: data ? ranges : null })
+  },
+
+  setActiveAnnotationRanges: (ranges) => {
+    set((state) => (state.activeAnnotation ? { activeAnnotationRanges: ranges } : state))
   },
 
   setDraftAnnotationRanges: (owner, ranges) => {

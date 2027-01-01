@@ -269,4 +269,86 @@ describe('ProgressBar annotation range handles', () => {
     )
     expect(getAllByTestId('comment-range-span')).toHaveLength(2)
   })
+
+  it('shows handles for a focused, editable saved annotation comment and saves the dragged range', () => {
+    useReviewStore.setState({ focusedCommentId: 'c1' })
+    const comment = {
+      id: 'c1',
+      author_id: 'u1',
+      resolved: false,
+      timecode_start: 20,
+      timecode_end: 40,
+      annotation: { id: 'a1', comment_id: 'c1', drawing_data: { objects: [] }, ranges: [{ start: 20, end: 40 }] },
+    } as never
+    const onSeek = vi.fn()
+    const onChange = vi.fn()
+    const { getByTestId, queryByTestId } = render(
+      <ProgressBar
+        currentTime={20}
+        duration={100}
+        comments={[comment]}
+        onSeek={onSeek}
+        canEditAnnotation={() => true}
+        onAnnotationRangesChange={onChange}
+      />,
+    )
+    expect(queryByTestId('playhead-thumb')).not.toBeInTheDocument()
+    const endHandle = getByTestId('annotation-range-handle-0-end')
+    expect(getByTestId('annotation-range-handle-0-start')).toBeInTheDocument()
+
+    fireEvent.pointerDown(endHandle, { pointerId: 1, clientX: 80, isPrimary: true, button: 0 })
+    fireEvent.pointerMove(endHandle, { pointerId: 1, clientX: 120 })
+    expect(onChange).toHaveBeenLastCalledWith(
+      'c1',
+      [{ start: 20, end: 60 }],
+      false,
+    )
+    fireEvent.pointerUp(endHandle, { pointerId: 1, clientX: 120 })
+    expect(onChange).toHaveBeenLastCalledWith(
+      'c1',
+      [{ start: 20, end: 60 }],
+      true,
+    )
+    expect(onSeek).toHaveBeenLastCalledWith(60)
+  })
+
+  it('keeps the plain playhead bar for a saved annotation the viewer cannot edit', () => {
+    useReviewStore.setState({ focusedCommentId: 'c1' })
+    const comment = {
+      id: 'c1', author_id: 'u1', resolved: false, timecode_start: 20, timecode_end: 40,
+      annotation: { id: 'a1', comment_id: 'c1', drawing_data: { objects: [] }, ranges: [{ start: 20, end: 40 }] },
+    } as never
+    const { getByTestId, queryByTestId } = render(
+      <ProgressBar
+        currentTime={20}
+        duration={100}
+        comments={[comment]}
+        onSeek={vi.fn()}
+        canEditAnnotation={() => false}
+        onAnnotationRangesChange={vi.fn()}
+      />,
+    )
+    expect(getByTestId('playhead-thumb')).toBeInTheDocument()
+    expect(queryByTestId('annotation-range-handle-0-start')).not.toBeInTheDocument()
+  })
+
+  it('does not offer range handles when the focused comment has no annotation', () => {
+    useReviewStore.setState({ focusedCommentId: 'c2' })
+    const comment = {
+      id: 'c2', author_id: 'u1', resolved: false, timecode_start: 20, timecode_end: null,
+    } as never
+    const { getByTestId, queryByTestId } = render(
+      <ProgressBar
+        currentTime={20}
+        duration={100}
+        comments={[comment]}
+        onSeek={vi.fn()}
+        canEditAnnotation={() => true}
+        onAnnotationRangesChange={vi.fn()}
+      />,
+    )
+    expect(getByTestId('playhead-thumb')).toBeInTheDocument()
+    expect(queryByTestId('annotation-range-handle-0-start')).not.toBeInTheDocument()
+  })
+
 })

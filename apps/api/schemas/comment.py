@@ -52,6 +52,13 @@ class AnnotationRangeData(BaseModel):
         return self
 
 
+class AnnotationRangesUpdate(BaseModel):
+    # Replacing the visible spans of an existing annotation. Non-empty: a
+    # drawing with no range would never show; the author removes the comment
+    # instead. Each end must be after its start (validated by AnnotationRangeData).
+    ranges: list[AnnotationRangeData] = Field(min_length=1, max_length=50)
+
+
 class AnnotationData(BaseModel):
     drawing_data: dict  # Fabric.js canvas JSON
     frame_number: Optional[int] = None

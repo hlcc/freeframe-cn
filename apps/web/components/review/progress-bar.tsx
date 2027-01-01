@@ -40,6 +40,18 @@ interface ProgressBarProps {
   streamUrl?: string | null
   onSeek: (time: number) => void
   className?: string
+  /**
+   * Edit the visible ranges of an already-saved annotation comment through the
+   * same two handles used while authoring. Omitted on surfaces where the viewer
+   * may not edit ranges (share links).
+   */
+  canEditAnnotation?: (comment: Comment) => boolean
+  /** Live (commit=false) and committed (commit=true) range changes for that comment. */
+  onAnnotationRangesChange?: (
+    commentId: string,
+    ranges: AnnotationTimeRange[],
+    commit: boolean,
+  ) => void
 }
 
 // ─── Frame Preview Hook ───────────────────────────────────────────────────────
@@ -279,6 +291,8 @@ export function ProgressBar({
   streamUrl,
   onSeek,
   className,
+  canEditAnnotation,
+  onAnnotationRangesChange,
 }: ProgressBarProps) {
   const t = useT()
   const trackRef = useRef<HTMLDivElement>(null)
@@ -299,7 +313,38 @@ export function ProgressBar({
     index: number
     edge: 'start' | 'end'
   } | null>(null)
-  const rangeEditing = !!draftAnnotationRanges && draftAnnotationRanges.length > 0 && duration > 0
+
+  // Handles serve two states: a draft being authored (owned by CommentInput's
+  // store draft) or a saved annotation comment that is currently focused and
+  // editable (the viewer's own comment, or a moderator's). Draft wins while the
+  // composer is active. A viewer who cannot edit gets the plain playhead bar.
+  const focusedComment = focusedCommentId
+    ? comments.find((c) => c.id === focusedCommentId)
+    : undefined
+  const draftRangeEditing = !!draftAnnotationRanges && draftAnnotationRanges.length > 0
+  const selectedComment =
+    !draftRangeEditing &&
+    focusedComment &&
+    (focusedComment as any).annotation &&
+    canEditAnnotation?.(focusedComment) &&
+    onAnnotationRangesChange
+      ? focusedComment
+      : null
+  const selectedRanges = React.useMemo(
+    () => (selectedComment ? annotationRangesFor(selectedComment as any) : []),
+    [selectedComment],
+  )
+  const selectedRangeEditing = !!selectedComment && selectedRanges.length > 0
+  const handleRanges = React.useMemo<AnnotationTimeRange[]>(
+    () =>
+      draftRangeEditing
+        ? draftAnnotationRanges ?? []
+        : selectedRangeEditing
+          ? selectedRanges
+          : [],
+    [draftRangeEditing, draftAnnotationRanges, selectedRangeEditing, selectedRanges],
+  )
+  const rangeEditing = handleRanges.length > 0 && duration > 0
 
   const { previewImage, seekPreview, clearPreview } = useFramePreview(streamUrl)
 
@@ -331,7 +376,7 @@ export function ProgressBar({
       time: number,
       index: number,
       edge: 'start' | 'end',
-      range: AnnotationTimeRange | undefined = draftAnnotationRanges?.[index],
+      range: AnnotationTimeRange | undefined = handleRanges[index],
     ): number => {
       const bounded = Math.max(0, Math.min(duration, time))
       if (!range) return bounded
@@ -340,7 +385,49 @@ export function ProgressBar({
       }
       return Math.min(duration, Math.max(bounded, range.start + MIN_ANNOTATION_RANGE_SECONDS))
     },
-    [draftAnnotationRanges, duration],
+    [handleRanges, duration],
+  )
+
+  // Route one handle change to whichever state owns the handles: the authoring
+  // draft in the store, or a saved comment's ranges through the parent callback.
+  const updateHandleRanges = useCallback(
+    (index: number, edge: 'start' | 'end', time: number, commit: boolean) => {
+      if (draftRangeEditing) {
+        updateDraftAnnotationRange(index, edge, time)
+        return
+      }
+      if (selectedRangeEditing && selectedComment && onAnnotationRangesChange) {
+        const current = handleRanges[index]
+        if (!current) return
+        const rounded = Math.round(time * 100) / 100
+        const next =
+          edge === 'start'
+            ? {
+                start: Math.max(
+                  0,
+                  Math.min(rounded, current.end - MIN_ANNOTATION_RANGE_SECONDS),
+                ),
+                end: current.end,
+              }
+            : {
+                start: current.start,
+                end: Math.max(rounded, current.start + MIN_ANNOTATION_RANGE_SECONDS),
+              }
+        onAnnotationRangesChange(
+          selectedComment.id,
+          handleRanges.map((range, i) => (i === index ? next : range)),
+          commit,
+        )
+      }
+    },
+    [
+      draftRangeEditing,
+      selectedRangeEditing,
+      selectedComment,
+      onAnnotationRangesChange,
+      handleRanges,
+      updateDraftAnnotationRange,
+    ],
   )
 
   const beginRangeDrag = useCallback(
@@ -356,10 +443,10 @@ export function ProgressBar({
       rangeDragRef.current = { pointerId: e.pointerId, index, edge }
       setActiveRangeHandle({ index, edge })
       e.currentTarget.setPointerCapture?.(e.pointerId)
-      const range = draftAnnotationRanges?.[index]
+      const range = handleRanges[index]
       if (range) onSeek(edge === 'start' ? range.start : range.end)
     },
-    [draftAnnotationRanges, onSeek],
+    [handleRanges, onSeek],
   )
 
   const moveRangeDrag = useCallback(
@@ -368,10 +455,10 @@ export function ProgressBar({
       if (!drag || drag.pointerId !== e.pointerId) return
       e.stopPropagation()
       const time = clampRangeEdge(getTimeFromEvent(e.clientX), drag.index, drag.edge)
-      updateDraftAnnotationRange(drag.index, drag.edge, time)
+      updateHandleRanges(drag.index, drag.edge, time, false)
       onSeek(time)
     },
-    [clampRangeEdge, getTimeFromEvent, onSeek, updateDraftAnnotationRange],
+    [clampRangeEdge, getTimeFromEvent, onSeek, updateHandleRanges],
   )
 
   const endRangeDrag = useCallback((pointerId?: number) => {
@@ -387,11 +474,11 @@ export function ProgressBar({
       if (!drag || drag.pointerId !== e.pointerId) return
       e.stopPropagation()
       const time = clampRangeEdge(getTimeFromEvent(e.clientX), drag.index, drag.edge)
-      updateDraftAnnotationRange(drag.index, drag.edge, time)
+      updateHandleRanges(drag.index, drag.edge, time, true)
       onSeek(time)
       endRangeDrag(e.pointerId)
     },
-    [clampRangeEdge, endRangeDrag, getTimeFromEvent, onSeek, updateDraftAnnotationRange],
+    [clampRangeEdge, endRangeDrag, getTimeFromEvent, onSeek, updateHandleRanges],
   )
 
   const nudgeRangeHandle = useCallback(
@@ -403,7 +490,7 @@ export function ProgressBar({
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
       e.preventDefault()
       e.stopPropagation()
-      const range = draftAnnotationRanges?.[index]
+      const range = handleRanges[index]
       if (!range) return
       const step = e.shiftKey ? 1 : 0.1
       const current = edge === 'start' ? range.start : range.end
@@ -412,10 +499,10 @@ export function ProgressBar({
         index,
         edge,
       )
-      updateDraftAnnotationRange(index, edge, time)
+      updateHandleRanges(index, edge, time, true)
       onSeek(time)
     },
-    [clampRangeEdge, draftAnnotationRanges, onSeek, updateDraftAnnotationRange],
+    [clampRangeEdge, handleRanges, onSeek, updateHandleRanges],
   )
 
   const endDrag = useCallback(() => {
@@ -595,7 +682,7 @@ export function ProgressBar({
             end) per range. While they are up they replace the playhead thumb,
             so the drag points on the bar are the two range edges. */}
         {rangeEditing &&
-          draftAnnotationRanges.map((range, index) => {
+          handleRanges.map((range, index) => {
             const left = timeToPercent(range.start)
             const right = timeToPercent(range.end)
             return (
@@ -628,7 +715,7 @@ export function ProgressBar({
 
         {rangeEditing &&
           // eslint-disable-next-line react-hooks/refs -- handle callbacks close over the drag ref
-          draftAnnotationRanges.map((range, index) =>
+          handleRanges.map((range, index) =>
             (['start', 'end'] as const).map((edge) => {
               const time = edge === 'start' ? range.start : range.end
               const handleLabel =

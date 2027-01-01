@@ -3,7 +3,8 @@
 import useSWR from 'swr'
 import { api } from '@/lib/api'
 import type { Comment, Annotation, CommentReaction } from '@/types'
-import type { AnnotationTimeRange } from '@/lib/annotation-time'
+import { annotationTimecodeSpan, type AnnotationTimeRange } from '@/lib/annotation-time'
+import { useReviewStore } from '@/stores/review-store'
 import { tNow } from '@/i18n'
 
 // ─── Extended comment type with nested data ───────────────────────────────────
@@ -64,6 +65,61 @@ export function insertCommentIntoTree(
         ? { ...c, replies: insertCommentIntoTree(c.replies, newComment, parentId) }
         : c,
   )
+}
+
+
+
+/** The comment with this id anywhere in the tree, or null. */
+export function findCommentInTree(
+  comments: CommentWithReplies[],
+  commentId: string,
+): CommentWithReplies | null {
+  for (const c of comments) {
+    if (c.id === commentId) return c
+    if (c.replies?.length) {
+      const nested = findCommentInTree(c.replies, commentId)
+      if (nested) return nested
+    }
+  }
+  return null
+}
+
+/** Whether `commentId` is in this comment tree (a top-level row or any reply). */
+export function commentTreeContains(
+  comments: CommentWithReplies[],
+  commentId: string,
+): boolean {
+  return comments.some(
+    (c) => c.id === commentId || (c.replies?.length ? commentTreeContains(c.replies, commentId) : false),
+  )
+}
+
+/**
+ * Optimistic cache update while a comment's annotation range handles are
+ * dragged: swap its range list and overall timecode span without waiting for
+ * the PATCH response, so the comment badge (and the timeline spans) follow the
+ * drag in place. Pure; returns a new tree.
+ */
+export function withCommentAnnotationRanges(
+  comments: CommentWithReplies[],
+  commentId: string,
+  ranges: AnnotationTimeRange[],
+): CommentWithReplies[] {
+  const nextRanges = ranges.map((r) => ({ start: r.start, end: r.end }))
+  const span = annotationTimecodeSpan(nextRanges)
+  return comments.map((c) => {
+    if (c.id === commentId) {
+      return {
+        ...c,
+        timecode_start: span ? span.start : c.timecode_start,
+        timecode_end: span ? span.end : c.timecode_end,
+        annotation: c.annotation ? { ...c.annotation, ranges: nextRanges } : c.annotation,
+      }
+    }
+    return c.replies?.length
+      ? { ...c, replies: withCommentAnnotationRanges(c.replies, commentId, ranges) }
+      : c
+  })
 }
 
 export function useComments(assetId: string | null, versionId: string | null) {
@@ -134,6 +190,25 @@ export function useComments(assetId: string | null, versionId: string | null) {
 
   async function deleteComment(commentId: string): Promise<void> {
     await api.delete(`/comments/${commentId}`)
+    const remaining = await mutate()
+    // A deleted annotation must not keep showing: clear the focused comment and
+    // the active drawing/ranges when whatever was focused is no longer in the
+    // refreshed tree (covers deleting a parent whose reply was on screen).
+    const state = useReviewStore.getState()
+    const focused = state.focusedCommentId
+    const stillThere = focused ? commentTreeContains(remaining ?? [], focused) : false
+    if (!stillThere) {
+      if (focused) state.setFocusedCommentId(null)
+      if (state.activeAnnotation) state.setActiveAnnotation(null)
+    }
+  }
+
+  /** Save new visible spans for an existing annotation comment's drawing. */
+  async function updateAnnotationRanges(
+    commentId: string,
+    ranges: AnnotationTimeRange[],
+  ): Promise<void> {
+    await api.patch(`/comments/${commentId}/annotation-ranges`, { ranges })
     await mutate()
   }
 
@@ -157,6 +232,7 @@ export function useComments(assetId: string | null, versionId: string | null) {
     createComment,
     resolveComment,
     deleteComment,
+    updateAnnotationRanges,
     addReaction,
     removeReaction,
   }
