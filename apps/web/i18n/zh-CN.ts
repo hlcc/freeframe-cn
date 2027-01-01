@@ -1441,7 +1441,6 @@ export const zhCN: Record<string, string> = {
   "Remove annotation range {{index}}": "移除标注区间 {{index}}",
   "Add another annotation range at the playhead": "在当前位置新增一个标注区间",
   "Add range": "添加区间",
-  "Drag the two handles on the player timeline to adjust the range.": "拖动播放器进度条上的起点 / 终点手柄调整区间，评论区时间码会同步更新。",
   "Annotation range {{index}} start handle": "标注区间 {{index}} 起点手柄",
   "Annotation range {{index}} end handle": "标注区间 {{index}} 终点手柄",
 

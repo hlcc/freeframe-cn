@@ -119,6 +119,21 @@ const DRAW_COLORS = [
   "#FF3B30", // red
 ];
 
+/**
+ * Compact range timecode shown inside the comment box — `00:00 - 00:05` style,
+ * matching the rest of the comment UI's range display (whole seconds). The
+ * precise frame-exact values still live on the draft/store and in the handles.
+ */
+function formatRangeClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const mm = String(mins).padStart(2, "0");
+  const ss = String(secs).padStart(2, "0");
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
 // ─── @mention dropdown ────────────────────────────────────────────────────────
 
 function MentionDropdown({
@@ -560,72 +575,65 @@ export function CommentInput({
 
       {/* Input area */}
       <div className="px-4 pt-3 pb-2">
-        {rangeEditing && (
-          <div data-testid="annotation-range-chips" className="mb-2 space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-text-tertiary">{t("Annotation range")}</span>
-              {annotationRanges.map((range, index) => {
-                const active = isTimeInAnnotationRanges([range], playheadTime);
-                const removeLabel = t("Remove annotation range {{index}}", {
-                  index: index + 1,
-                });
-                return (
-                  <span
-                    key={index}
-                    data-testid={`annotation-range-chip-${index}`}
-                    className={cn(
-                      "inline-flex items-center overflow-hidden rounded-md border font-mono text-[11px] transition-colors",
-                      active
-                        ? "border-amber-400/60 bg-amber-400/20 text-amber-300"
-                        : "border-amber-400/25 bg-amber-400/[0.08] text-amber-400/90",
-                    )}
-                  >
-                    {/* Display only: the range is chosen by dragging the two
-                        handles on the player control bar; this text follows
-                        those drags live. */}
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5">
-                      <Clock className="h-2.5 w-2.5" />
-                      {displayTime(range.start)} – {displayTime(range.end)}
-                    </span>
-                    {annotationRanges.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label={removeLabel}
-                        title={removeLabel}
-                        onClick={() => handleRemoveAnnotationRange(index)}
-                        className="px-1 py-0.5 text-amber-400/70 hover:bg-amber-400/15 hover:text-amber-200"
-                      >
-                        <X className="h-2.5 w-2.5" />
-                      </button>
-                    )}
-                  </span>
-                );
-              })}
-              <button
-                type="button"
-                onClick={handleAddAnnotationRange}
-                title={t("Add another annotation range at the playhead")}
-                className="inline-flex items-center gap-0.5 rounded-md border border-dashed border-amber-400/30 px-1.5 py-0.5 text-amber-400/80 transition-colors hover:bg-amber-400/10 hover:text-amber-300"
-              >
-                <Plus className="h-2.5 w-2.5" /> {t("Add range")}
-              </button>
-            </div>
-            <p className="text-[10px] text-text-tertiary">
-              {t("Drag the two handles on the player timeline to adjust the range.")}
-            </p>
-          </div>
-        )}
         <div className="relative">
           <div className="flex items-start gap-0 rounded-lg border border-border bg-bg-tertiary focus-within:border-accent/50 focus-within:ring-1 focus-within:ring-accent/20">
-            {/* Inline timecode badge — show when timecode attached (normal mode) or in drawing mode */}
-            {hasTimecode && (timecodeAttached || drawingActive) && (
+            {/* In the input box itself: while an annotation is being authored the
+                annotation range timecode takes the place of the playhead timecode
+                and follows the two handles on the player bar live. Display only —
+                ranges are chosen by dragging the handles, not by clicking here. */}
+            {rangeEditing ? (
+              <div
+                data-testid="annotation-range-summary"
+                role="group"
+                aria-label={t("Annotation range")}
+                className="ml-2 mt-[7px] flex max-w-[60%] shrink-0 flex-wrap items-center gap-1"
+              >
+                {annotationRanges.map((range, index) => {
+                  const removeLabel = t("Remove annotation range {{index}}", {
+                    index: index + 1,
+                  });
+                  return (
+                    <span
+                      key={index}
+                      data-testid={`annotation-range-pill-${index}`}
+                      className="inline-flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[11px] leading-none text-amber-400"
+                    >
+                      <Clock className="h-2.5 w-2.5 shrink-0" />
+                      <span data-testid={`annotation-range-time-${index}`}>
+                        {formatRangeClock(range.start)} - {formatRangeClock(range.end)}
+                      </span>
+                      {annotationRanges.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={removeLabel}
+                          title={removeLabel}
+                          onClick={() => handleRemoveAnnotationRange(index)}
+                          className="-mr-0.5 inline-flex h-3 w-3 items-center justify-center rounded text-amber-400/70 hover:bg-amber-400/20 hover:text-amber-200"
+                        >
+                          <X className="h-2.5 w-2.5" />
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
+                <button
+                  type="button"
+                  aria-label={t("Add range")}
+                  title={t("Add another annotation range at the playhead")}
+                  onClick={handleAddAnnotationRange}
+                  className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border border-dashed border-amber-400/40 text-amber-400/80 transition-colors hover:bg-amber-400/10 hover:text-amber-300"
+                >
+                  <Plus className="h-2.5 w-2.5" />
+                </button>
+              </div>
+            ) : hasTimecode && (timecodeAttached || drawingActive) ? (
               <span className="shrink-0 ml-2.5 mt-[9px] rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[11px] text-amber-400 leading-none select-none">
                 {displayTime(playheadTime)}
               </span>
-            )}
+            ) : null}
             <textarea
               ref={textareaRef}
-              className="flex-1 resize-none bg-transparent px-2.5 py-2.5 text-[16px] [@media(hover:hover)]:text-[13px] text-text-primary placeholder:text-text-tertiary focus:outline-none min-h-[38px] max-h-[120px]"
+              className="min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 text-[16px] [@media(hover:hover)]:text-[13px] text-text-primary placeholder:text-text-tertiary focus:outline-none min-h-[38px] max-h-[120px]"
               placeholder={
                 replyToId ? t("Write a reply...") : t("Leave your comment...")
               }

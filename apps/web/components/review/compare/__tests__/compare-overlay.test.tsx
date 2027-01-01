@@ -1193,8 +1193,8 @@ describe('CompareOverlay annotation authoring', () => {
       fireEvent.pointerUp(startHandle, { pointerId: 1, clientX: 33.33 })
       expect(useReviewStore.getState().draftAnnotationRanges?.[0].start).toBeCloseTo(10, 1)
       expect(transportSeekTo).toHaveBeenLastCalledWith(expect.closeTo(10, 1))
-      // The comment-area timecode follows the dragged handle (display-only).
-      expect(screen.getByTestId('annotation-range-chip-0').textContent).toContain('00:00:10:00')
+      // The in-input range timecode follows the dragged handle (display-only).
+      expect(screen.getByTestId('annotation-range-time-0').textContent).toBe('00:10 - 00:14')
 
       // Adding a second interval gives that range its own handle pair too.
       fireEvent.click(screen.getByRole('button', { name: 'Add range' }))

@@ -115,14 +115,17 @@
     拖动任一柄会同步把播放头定位到该边缘预览画面，并实时更新评论区的时间码；方向键 ±0.1 秒，
     Shift + 方向键 ±1 秒；拖动会自动夹紧
     （起点不能越过终点，至少间隔 0.05 秒）。中间仍有一条细线表示当前播放头。
-  - **评论区的时间码（只显示，不用于选择）**：去掉数字编辑器，改为评论输入框上方一行
-    只读时间码 chips（例如 `00:00:02:00 – 00:00:04:00`）。区间只通过在播放器进度条上
-    拖动起点 / 终点手柄来选择；**拖动过程中评论区的时间码（区间 chips 与当前时间码徽标）
-    实时同步更新**。区间时间码不会显示在播放控制条/手柄上。`+ 添加区间` 在当前播放头
-    新增一个 2 秒区间（若播放头已在某区间内，则接在其后）；多于一个区间时每个 chip
-    带 `×` 可移除（至少保留一个）。播放头位于某个区间内时该 chip 高亮。
+  - **输入区里的区间时间码（只显示，不用于选择）**：去掉输入框上方的独立「标注区间」
+    选项块，区间时间码直接显示在评论输入框内、占位文字左侧（复用原播放头时间码徽标的位置），
+    样式为 `00:00 - 00:05`（紧凑的 `分:秒`，与评论列表的范围显示一致；超过 1 小时带小时）。
+    标注编辑期间它替换当前播放头时间码；**拖动播放器进度条上的起点 / 终点手柄时，输入区
+    的区间时间码实时同步更新**（无需松开手柄）。区间只通过手柄选择，时间码文本本身不可点、
+    不触发跳转；区间时间码不会显示在播放控制条/手柄上，编辑区间时进度条悬停的帧预览 /
+    时间码提示也会隐藏。多区间时输入框内并排（可换行）显示多个只读时间码 pill；
+    每个 pill 旁的小 `+`（`Add range`）在当前播放头新增一个 2 秒区间（若播放头已在某区间内，
+    则接在其后）；多于一个区间时每个 pill 内带 `×` 可移除（至少保留一个）。
   - **对比模式**：`CompareScrubber` 同样显示每个区间的双端点手柄，位置按该侧 offset
-    换算回共享时间轴，拖动写回 pane-local 时间；`CommentInput` 的 chips 同样可用。
+    换算回共享时间轴，拖动写回 pane-local 时间；`CommentInput` 输入框内的区间时间码同样可用。
   - **显示**：播放头在任一区间内时显示解读层与草稿画布；落在区间间隙或区间外时隐藏。
     有区间的标注播放时不再被强制清除（由区间控制显隐），无时间区间的标注（图片、
     无 timecode 旧数据）仍在播放开始时清除。图片标注不受时间限制。
@@ -132,7 +135,7 @@
     只有起点没有终点的旧标注按默认 2 秒窗口（从 timecode_start 起算）显示。
 - **文件**：`lib/annotation-time.ts`（多区间解析 / 默认值 / 可见性判定 / 旧数据回退）、
   `stores/review-store.ts`（`activeAnnotationRanges`、带 owner 的
-  `draftAnnotationRanges` 与手柄更新动作）、`comment-input.tsx`（时间码 chips、
+  `draftAnnotationRanges` 与手柄更新动作）、`comment-input.tsx`（输入框内只读时间码 pill、
   添加 / 删除 / 跳转、提交 ranges 与整体 timecode）、`progress-bar.tsx` 与
   `compare/compare-scrubber.tsx`（双端点手柄、多区间范围条）、`comment-panel.tsx`
   （多区间徽标与整组区间传递）、`annotation-overlay.tsx`、`video-player.tsx`、
@@ -141,7 +144,7 @@
   后端：`models/comment.py`、`schemas/comment.py`、`routers/comments.py`、
   `alembic/versions/c7a1e2f3d4b5_annotation_ranges.py`。
 - **测试**：`lib/__tests__/annotation-time.test.ts`（含 3.875 秒回归），
-  `components/review/__tests__/comment-input.test.tsx`（chips / 多区间 / 手柄写回 store）、
+  `components/review/__tests__/comment-input.test.tsx`（输入框内时间码 / 多区间 / 手柄写回 store）、
   `progress-bar.test.tsx`（双端点拖动、夹紧、键盘、多区间范围条）、
   `compare/__tests__/compare-overlay.test.tsx`（对比模式手柄与多区间提交）、
   `annotation-overlay-frame.test.tsx`、`comment-overrides.test.tsx`（多区间徽标）、
